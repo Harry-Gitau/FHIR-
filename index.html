@@ -26,6 +26,39 @@
     time { display: block }
     [role=alert] { color: #912b23 }
     p:empty { margin: 0 }
+    main { max-width: 58rem }
+    section, dialog { box-shadow: 0 6px 24px #1436500a }
+    svg { vertical-align: text-bottom; color: #00796e }
+    dt, time { font-size: 1rem }
+    .tools, .actions { display:flex; flex-wrap:wrap; align-items:center; gap:.7rem; margin-top:1rem }
+    .tools label { flex:1 1 8rem }
+    .tools label:first-child { flex-grow: 2 }
+    label { font-weight:600; min-width:0 }
+    input, select, button, .action { font:inherit; font-size:1rem; padding:.6rem .8rem; border:1px solid #829ba7; border-radius:.6rem; min-height:44px; max-width:100% }
+    input, select { display:block; width:100%; margin-top:.25rem; background:white; color:#15344a; font-weight:400 }
+    button, .action { background:#fff; color:#005f57; border-color:#007268; text-decoration:none; font-weight:600 }
+    button:hover, .action:hover, .primary { background:#00665e; color:white }
+    button:disabled { opacity:.6; cursor:default }
+    :focus-visible { outline:3px solid #367ad4; outline-offset:3px }
+    article { border:1px solid #d5e1e6; padding:clamp(.8rem,3vw,1.35rem); border-radius:.85rem; margin-top:1rem }
+    article p { margin:.55rem 0; color:#445c6a }
+    h3 { margin:0; font-size:1.15rem }
+    .badge { background:#ddf5ef; color:#10554f; padding:.2rem .7rem; border-radius:1rem; text-transform:capitalize }
+    dialog { width:min(50rem,96vw); border:0; border-radius:1rem; color:inherit; overflow-wrap:anywhere; padding:clamp(.9rem,3vw,2rem) }
+    dialog::backdrop { background:#061d30aa }
+    #details p { white-space:pre-wrap }
+    #details h3 { margin-top:1.3rem }
+    #viewer { background:#102433; color:white; width:min(72rem,98vw) }
+    #stage { height:44vh; background:black; overflow:hidden; margin:1rem 0; touch-action:none; cursor:grab }
+    #scan { width:100%; height:100%; object-fit:contain }
+    #viewer.expanded { max-width:none; max-height:none; width:100vw; height:100dvh; border-radius:0 }
+    #viewer.expanded #stage { height:60dvh }
+    iframe { border:0; width:100%; height:58vh }
+    @media print {
+      body:has(#report[open]) main, button, .actions, iframe { display:none }
+      #report[open] { position:static; width:100%; max-height:none; overflow:visible; box-shadow:none }
+      dialog::backdrop { background:transparent }
+    }
   </style>
 </head>
 <body>
@@ -41,7 +74,7 @@
       <p><a href="./launch.html">Sign in</a></p>
       <a href="./health.html">Health check</a>
     </section>
-    <section id="identity" hidden>
+    <section id="identity" aria-label="Patient information" hidden>
       <h2 id="name"></h2>
       <dl>
         <div><dt>Gender</dt><dd id="gender"></dd></div>
@@ -54,7 +87,36 @@
       <p id="message" role="status">Loading results…</p>
       <ul id="rows"></ul>
     </section>
+    <section id="radiology" hidden>
+      <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="4"/><circle cx="12" cy="11" r="6"/><path d="M7 19h10"/></svg> Radiology &amp; Imaging</h2>
+      <div class="tools">
+        <label>Search examinations<input type="search" id="search" placeholder="Name or modality"></label>
+        <label>Modality<select id="modality"><option value="">All</option><option value="CR DX">X-ray</option><option>CT</option><option value="MR">MRI</option><option value="US">Ultrasound</option><option>Other</option></select></label>
+        <label>Sort by<select id="order"><option>Newest first</option><option>Oldest first</option></select></label>
+      </div>
+      <div id="progress" role="status"></div>
+      <p id="count" role="status"></p>
+      <div id="cards"></div>
+    </section>
   </main>
+  <dialog id="report" aria-labelledby="title">
+    <header><h2 id="title"></h2><button id="dismiss">Close report</button></header>
+    <div id="details"></div>
+    <button id="print">Print report</button>
+  </dialog>
+  <dialog id="viewer" aria-labelledby="exam">
+    <header><h2 id="exam"></h2><button id="closeImage">Close viewer</button></header>
+    <p>For patient review only. Not for diagnostic interpretation.</p>
+    <label>Series<select id="series"></select></label>
+    <div id="stage" tabindex="0" role="group" aria-label="Image. Drag to pan or use Shift and arrow keys."><img id="scan" draggable="false" alt="" hidden></div>
+    <div id="feedback" role="status"></div>
+    <div class="actions">
+      <button id="prev">Previous image</button><span id="position"></span><button id="next">Next image</button>
+      <button id="minus">Zoom out</button><button id="plus">Zoom in</button>
+      <button id="reset">Reset view</button><button id="full">Full screen</button>
+    </div>
+  </dialog>
+
   <script>
     const missing = "Not recorded";
     const codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
@@ -66,7 +128,7 @@
 
     // Read Patient.name entries until we find a full text or usable name parts.
     function patientName(patient) {
-      for (const name of patient.name || []) {
+      for (const name of Array.isArray(patient.name) ? patient.name : []) {
         const parts = [...(name?.given || []), name?.family];
         const label = name?.text?.trim() || parts.filter(Boolean).join(" ").trim();
         if (label) return label;
@@ -162,17 +224,11 @@
     // Request all pages of matching Observations for the authorized patient.
     // Read each result's subject and LOINC coding before displaying four rows.
     async function results(client) {
-      const id = client.patient.id;
-      const query = new URLSearchParams({ patient: id, code: codes.join(",") });
-      const resources = await client.request("Observation?" + query, { flat: true, pageLimit: 0 });
-      const items = resources.filter(item => {
-        const ref = item.subject?.reference;
-        return item.resourceType === "Observation" &&
-          (!ref || ref === "Patient/" + id || ref === client.state.serverUrl.replace(/\/$/, "") + "/Patient/" + id) &&
-          !["cancelled", "entered-in-error"].includes(item.status) &&
-          codes.some(code => hasCode(item, code));
-      }).sort((a, b) => measuredAt(b) - measuredAt(a));
-
+      const resources = await searchPatient("Observation","patient",{code:codes.join(",")});
+      const items = resources.filter(item =>
+        item.status !== "cancelled" && codes.some(code => hasCode(item,code))
+      ).sort((a,b) => measuredAt(b)-measuredAt(a));
+      field("rows").replaceChildren();
       field("message").textContent = items.length ? "" :
         "This sandbox patient has no matching observations.";
       if (!items.length) return;
@@ -188,6 +244,628 @@
       measurement("LDL", "13457-7");
     }
 
+    // Configure only provider-approved HTTPS bases. External services authenticate independently.
+    const trusted = { attachments: [], viewers: [], dicom: [] };
+    const modalities = { CR:"Computed radiography", DX:"X-ray", CT:"CT scan", MR:"MRI",
+      US:"Ultrasound", MG:"Mammogram", PT:"PET scan", NM:"Nuclear medicine",
+      XA:"Angiography", RF:"Fluoroscopy", OT:"Other imaging" };
+    const noImages = "Images are not available for this examination. You can still view the radiology report if one is available.";
+    const expired = "Your session has expired. Please sign in again.";
+    const denied = "Your current permissions do not allow access to these records.";
+    const failed = "We couldn't load your radiology records. Please try again later.";
+    const records = new Map();
+    const pending = new Set();
+    const links = new Map();
+    const lifetime = new AbortController();
+    let smart, patientId, base, reportSession, frame, imageUrl;
+
+    // Add text without treating any clinical field as HTML.
+    function add(parent, tag, text = "", style = "") {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      node.className = style;
+      parent.append(node);
+      return node;
+    }
+
+    // Attach a labeled control to a card or retry message.
+    function action(parent, label, run, style) {
+      const button = add(parent, "button", label, style);
+      button.onclick = run;
+      return button;
+    }
+
+    // Convert HTTP errors into safe guidance without showing response bodies.
+    function problem(error, fallback = failed) {
+      const status = error.status || error.response?.status;
+      return status === 401 ? expired : status === 403 ? denied : fallback;
+    }
+
+    // Offer sign-in for an expired session and retry for temporary failures.
+    function recovery(node, error, retry, fallback) {
+      const message = problem(error, fallback);
+      node.replaceChildren(message + " ");
+      if (message === expired) add(node, "a", "Sign in").href = "./launch.html";
+      else if (message !== denied) action(node, "Retry", retry);
+    }
+
+    // Accept only clean HTTPS paths from a configured service. Never follow redirects.
+    function approved(raw, roots) {
+      try {
+        const url = new URL(raw);
+        return url.protocol === "https:" && !url.username && !url.password &&
+          !url.search && !url.hash && !/%2f|%5c|%25/i.test(url.pathname) &&
+          roots.some(root => url.href === root || url.href.startsWith(root + "/"));
+      } catch { return false; }
+    }
+
+    // Return only local, typed FHIR references, including absolute URLs on this issuer.
+    function reference(ref, type) {
+      const raw = ref?.reference || "";
+      const path = raw.startsWith(base) ? raw.slice(base.length) : raw;
+      const [kind, id, ...tail] = path.split("/");
+      if (kind === type && id && /^[A-Za-z0-9.-]{1,64}$/.test(id) &&
+          id !== "." && id !== ".." && !tail.length) return path;
+    }
+
+    // Require the selected patient's explicit subject before showing a clinical record.
+    function mine(resource) {
+      const ref = resource.subject?.reference || "";
+      const path = ref.startsWith(base) ? ref.slice(base.length) : ref;
+      return path === "Patient/" + patientId ||
+        (path.startsWith("Patient/" + patientId + "/_history/") &&
+          /^Patient\/[A-Za-z0-9.-]+\/_history\/[A-Za-z0-9.-]+$/.test(path));
+    }
+
+    // Use SMART for one read at the authorized FHIR base, never a third-party URL.
+    function read(path, signal = lifetime.signal) {
+      if (!smart.state.tokenResponse?.access_token) throw { status:401 };
+      return smart.request({ url:path, signal, redirect:"error", cache:"no-store",
+        referrerPolicy:"no-referrer", headers:{ accept:"application/fhir+json" } });
+    }
+
+    // Read all Bundle pages. Check each next link before allowing SMART to attach a token.
+    async function searchPatient(type, key = "patient", extra = {}) {
+      const params = new URLSearchParams({ [key]:patientId, ...extra });
+      let path = type + "?" + params;
+      const found = new Map();
+      const seen = new Set();
+      while (path) {
+        if (seen.has(path)) throw new Error();
+        seen.add(path);
+        const bundle = await read(path);
+        if (bundle.resourceType !== "Bundle") throw new Error();
+        for (const {resource:r} of bundle.entry || []) {
+          if (r?.resourceType === type && mine(r) && r.status !== "entered-in-error") {
+            found.set(r.id || r, r);
+          }
+        }
+        const next = bundle.link?.find(link => link.relation === "next")?.url;
+        if (!next) break;
+        const url = new URL(next, new URL(path, base));
+        if (!url.href.startsWith(base) || /%2f|%5c|%25/i.test(url.pathname) ||
+            url.searchParams.has("access_token")) throw new Error();
+        path = url.href;
+      }
+      return [...found.values()];
+    }
+
+    // Prefer the provider's CodeableConcept text and fall back to coding labels.
+    function label(concept) {
+      return concept?.text || concept?.coding?.[0]?.display || concept?.coding?.[0]?.code;
+    }
+
+    // Recognize RAD, common imaging categories and radiology document types locally.
+    function radiology(r) {
+      const concepts = [...(r.category || []), r.type, r.code];
+      return !!r.imagingStudy?.length || concepts.some(c =>
+        /\b(radiology|imaging|x-ray|mri|ultrasound|ct scan|mammography)\b/i.test(label(c)) ||
+        c?.coding?.some(x => /^(RAD|RADIOLOGY|IMAGING|18748-4)$/i.test(x.code)));
+    }
+
+    // Ask for RAD first. Some servers reject the parameter or use other categories.
+    async function loadSource(type) {
+      const reports = type === "DiagnosticReport";
+      if (reports) {
+        try {
+          const rows = await searchPatient(type, "patient", { category:"RAD" });
+          if (rows.some(radiology)) return rows.filter(radiology);
+        } catch (error) {
+          if (![400, 422, 501].includes(error.status)) throw error;
+        }
+      }
+      let rows;
+      try { rows = await searchPatient(type); }
+      catch (error) {
+        if (![400, 422, 501].includes(error.status)) throw error;
+        rows = await searchPatient(type, "subject");
+      }
+      return type === "ImagingStudy" ? rows : rows.filter(radiology);
+    }
+
+    // Keep each resource type independent so one failed search leaves other cards visible.
+    async function loadSection(type, node) {
+      pending.add(type);
+      node.replaceChildren("Loading " + node.dataset.name + "…");
+      renderRadiologyCards();
+      try {
+        const rows = await loadSource(type);
+        if (lifetime.signal.aborted) return;
+        records.set(type, rows);
+        node.replaceChildren();
+      } catch (error) {
+        recovery(node, error, () => loadSection(type, node));
+        node.prepend(node.dataset.name + " — ");
+      } finally {
+        pending.delete(type);
+        if (!lifetime.signal.aborted) renderRadiologyCards();
+      }
+    }
+
+    // Start independent SMART searches after identity is known. No patient data is persisted.
+    function startRadiology(client) {
+      smart = client;
+      patientId = client.patient.id;
+      base = client.state.serverUrl.replace(/\/+$/, "") + "/";
+      if (!base.startsWith("https://")) throw new Error();
+      field("radiology").hidden = false;
+      for (const [type, name] of Object.entries({ DiagnosticReport:"Reports",
+        ImagingStudy:"Imaging studies", DocumentReference:"Documents" })) {
+        const node = add(field("progress"), "p");
+        node.dataset.name = name;
+        loadSection(type, node);
+      }
+      for (const id of ["search","order","modality"]) field(id).oninput = renderRadiologyCards;
+    }
+
+    // Match a verified resource reference or an exact system/value pair. Dates never link records.
+    function matches(ref, resource) {
+      if (ref.reference) return !!resource.id &&
+        reference(ref, resource.resourceType) === resource.resourceType + "/" + resource.id;
+      const key = ref.identifier;
+      return key?.system && key.value && resource.identifier?.some(i =>
+        i.system === key.system && i.value === key.value);
+    }
+
+    // Group linked reports under each study and keep unlinked documents as separate cards.
+    function exams() {
+      const cards = (records.get("ImagingStudy") || []).map(study => ({ study, reports:[] }));
+      for (const report of records.get("DiagnosticReport") || []) {
+        const targets = cards.filter(c => c.study && report.imagingStudy?.some(ref => matches(ref,c.study)));
+        if (!targets.length) cards.push({reports:[report]});
+        for (const c of targets) c.reports.push(report);
+      }
+      for (const doc of records.get("DocumentReference") || []) {
+        const target = cards.find(c => doc.context?.related?.some(ref =>
+          (c.study && matches(ref,c.study)) || c.reports.some(r => matches(ref,r))));
+        if (target) target.reports.push(doc);
+        else cards.push({ reports:[doc] });
+      }
+      for (const card of cards) {
+        card.reports.sort((a,b) => (Date.parse(examDate(b)) || 0) - (Date.parse(examDate(a)) || 0));
+      }
+      return cards;
+    }
+
+    // Use clinical dates first and publication dates only when the exam time is absent.
+    function examDate(r) {
+      return r?.effectiveDateTime || r?.effectivePeriod?.start || r?.started ||
+        r?.context?.period?.start || r?.issued || r?.date;
+    }
+
+    // Join distinct display values while omitting missing fields.
+    function unique(values) {
+      return [...new Set(values.filter(Boolean))].join(" · ");
+    }
+
+    // Read the provider's examination title and translate DICOM modality codes for patients.
+    function describe({study, reports}) {
+      const series = study?.series || [];
+      const codes = [...(study?.modality || []), ...series.map(s => s.modality)].map(m => m?.code).filter(Boolean);
+      const title = study?.description || label(reports[0]?.code) || reports[0]?.description ||
+        label(reports[0]?.type) || label(study?.procedureCode?.[0]) || "Imaging examination";
+      const date = examDate(study) || reports.map(examDate).find(Boolean);
+      const modality = unique(codes.map(code => modalities[code] || code));
+      const body = unique(series.map(s => s.bodySite?.display || s.bodySite?.code));
+      const facility = unique([study?.location?.display, ...(study?.series || []).flatMap(s => (s.performer || []).map(p => p.actor?.display)), ...reports.flatMap(r =>
+        [...(r.performer || []),r.custodian].map(p => p?.display))]);
+      return { title,date,codes,modality,body,facility };
+    }
+
+    // Filter loaded records only. Keep missing dates last in either sort order.
+    function renderRadiologyCards() {
+      const list = field("cards");
+      list.replaceChildren();
+      const all = exams();
+      const term = field("search").value.trim().toLowerCase();
+      const filter = field("modality").value;
+      const direction = field("order").selectedIndex ? 1 : -1;
+      const visible = all.map(c => ({...c,...describe(c)})).filter(c =>
+        [c.title,c.modality,...c.codes].join(" ").toLowerCase().includes(term) &&
+        (!filter || (filter === "Other" ? !c.codes.some(x => ["CR","DX","CT","MR","US"].includes(x)) :
+          c.codes.some(x => filter.split(" ").includes(x)))));
+      visible.sort((a,b) => !a.date || !b.date ? Number(!a.date)-Number(!b.date) :
+        direction * (Date.parse(a.date)-Date.parse(b.date)));
+      field("count").textContent = all.length ? visible.length + " of " + all.length + " examinations" :
+        !pending.size && records.size === 3 ? "No radiology examinations were found for this patient." : "";
+      for (const c of visible) {
+        const card = add(list,"article");
+        const head = add(card,"header");
+        add(head,"h3",c.title);
+        const status = unique(c.reports.map(r => r.docStatus || r.status)) || c.study?.status;
+        if (status) add(head,"span",status,"badge");
+        add(card,"p",unique([dateLabel(c.date),c.modality,c.body]));
+        if (c.facility) add(card,"p",c.facility);
+        const study = c.study;
+        if (study) add(card,"p",unique([
+          study.numberOfInstances != null && study.numberOfInstances + " images",
+          study.numberOfSeries != null && study.numberOfSeries + " series"]));
+        const buttons = add(card,"div","","actions");
+        if (c.reports.length) action(buttons,"View report",() => openReport(c),"primary");
+        else if (!pending.size) add(card,"p","A radiology report is not available for this examination.");
+        prepareImages(c,card,buttons);
+      }
+    }
+
+    // Resolve only authorized local references or contained resources of the expected type.
+    // Check patient ownership again, including Media and referenced Observation results.
+    async function resolve(owner, ref, type) {
+      let item;
+      if (ref?.reference?.startsWith("#")) {
+        item = owner.contained?.find(r => r.id === ref.reference.slice(1));
+      } else {
+        const path = reference(ref,type);
+        if (!path) throw new Error();
+        if (!links.has(path)) links.set(path,read(path).catch(error => {
+          links.delete(path);
+          throw error;
+        }));
+        item = await links.get(path);
+        if (item.id !== path.split("/")[1]) throw new Error();
+      }
+      if (item?.resourceType !== type || item.status === "entered-in-error" ||
+          (type !== "Endpoint" && !mine(item))) throw new Error();
+      return item;
+    }
+
+    // Collect original report files and document attachments without downloading them yet.
+    function files(r) {
+      return [...(r.presentedForm || []), ...(r.content || []).map(x => x.attachment)].filter(Boolean);
+    }
+
+    // Only allow supported media types and local Binary or explicitly trusted URLs.
+    function mime(a) {
+      return (a?.contentType || "").split(";")[0].trim().toLowerCase();
+    }
+    // Check attachment availability without disclosing any credentials.
+    function usable(a) {
+      return !!(a?.data || reference({reference:a?.url},"Binary") || approved(a?.url,trusted.attachments));
+    }
+
+    // Provider services use their own authenticated session and CORS, never SMART headers.
+    async function external(url, accept, signal) {
+      const response = await fetch(url,{ credentials:"include", redirect:"error", cache:"no-store",
+        referrerPolicy:"no-referrer", headers:{accept}, signal });
+      if (!response.ok) throw response;
+      return response;
+    }
+
+    // Read attachment bytes from base64, a SMART Binary or a trusted HTTPS response.
+    // Verify the declared MIME type and file signature before creating a browser URL.
+    async function attachment(a, signal) {
+      let type = mime(a);
+      let data = a.data;
+      let bytes;
+      if (!data) {
+        const path = reference({reference:a.url},"Binary");
+        let file;
+        if (path) file = await read(path,signal);
+        else if (approved(a.url,a.rendered ? trusted.dicom : trusted.attachments)) {
+          file = await external(a.url,type,signal);
+        } else throw new Error();
+        if (file instanceof Response) {
+          if (mime({contentType:file.headers.get("content-type")}) !== type) throw new Error();
+          bytes = new Uint8Array(await file.arrayBuffer());
+        } else {
+          if (file.resourceType !== "Binary" || "Binary/" + file.id !== path || mime(file) !== type ||
+              (file.securityContext?.reference?.includes("Patient/") &&
+               reference(file.securityContext,"Patient") !== "Patient/" + patientId)) throw new Error();
+          data = file.data;
+        }
+      }
+      if (!bytes && data) bytes = Uint8Array.from(atob(data), ch => ch.charCodeAt(0));
+      const magic = { "application/pdf":[37,80,68,70,45], "image/jpeg":[255,216,255],
+        "image/png":[137,80,78,71,13,10,26,10], "text/plain":[] };
+      if (!bytes?.length || !Object.hasOwn(magic,type) ||
+          !magic[type].every((v,i) => bytes[i] === v)) throw new Error();
+      signal.throwIfAborted();
+      return new Blob([bytes],{type});
+    }
+
+    // Keep original reports in memory only while this dialog is open.
+    function closeReport() {
+      reportSession?.abort();
+      field("title").textContent = "";
+      field("details").replaceChildren();
+      field("report").close();
+    }
+
+    // Show provider text or a PDF, plus a local download and a separate mobile PDF link.
+    async function showFile(node,a,session) {
+      node.replaceChildren("Loading report…");
+      try {
+        const blob = await attachment(a,session.signal);
+        const text = blob.type === "text/plain" ? await blob.text() : null;
+        session.signal.throwIfAborted();
+        const url = URL.createObjectURL(blob);
+        session.signal.addEventListener("abort",() => URL.revokeObjectURL(url),{once:true});
+        node.replaceChildren();
+        const buttons = add(node,"div","","actions");
+        if (text !== null) add(node,"p",text);
+        else {
+          const open = add(buttons,"a","View PDF","action");
+          open.href = url;
+          open.target = "_blank";
+          open.rel = "noopener noreferrer";
+          const pdf = add(node,"iframe");
+          pdf.title = "Original report PDF";
+          pdf.src = url;
+          add(node,"p","To print the original PDF, open View PDF and use the PDF viewer’s print option.");
+        }
+        const save = add(buttons,"a","Download report","action");
+        save.href = url;
+        save.download = text === null ? "report.pdf" : "report.txt";
+      } catch (error) {
+        if (!session.signal.aborted) recovery(node,error,() => showFile(node,a,session),"This file could not be opened.");
+      }
+    }
+
+    // Read linked results only on demand. Keep each Observation's original label and value.
+    async function showResult(node,r,ref) {
+      node.textContent = "Loading result…";
+      try {
+        const item = await resolve(r,ref,"Observation");
+        const q = quantity(item);
+        node.textContent = unique([label(item.code) || ref.display,
+          item.valueString || label(item.valueCodeableConcept) ||
+          (q && [q.value,q.unit].join(" ")) || missing]);
+      } catch (error) {
+        recovery(node,error,() => showResult(node,r,ref),"This result is unavailable.");
+      }
+    }
+
+    // Show the supplied clinical fields verbatim. Never infer findings from a conclusion.
+    function openReport(c) {
+      const session = reportSession = new AbortController();
+      field("title").textContent = c.title;
+      const details = field("details");
+      details.replaceChildren();
+      for (const r of c.reports) {
+        const box = add(details,"article");
+        const interpreter = unique((r.resultsInterpreter || r.author || []).map(p => p.display));
+        const reason = unique([...(c.study?.reasonCode || []).map(label),
+          ...(c.study?.reasonReference || []).map(ref => ref.display)]);
+        const fields = [
+          ["Examination",label(r.code) || r.description || label(r.type) || c.title],
+          ["Date",dateLabel(examDate(r) || c.date)],["Status",r.docStatus || r.status],
+          ["Facility or performer",c.facility],["Interpreter or author",interpreter],
+          ["Clinical indication",reason],["Conclusion",r.conclusion],
+          ["Coded conclusion",unique((r.conclusionCode || []).map(label))]
+        ];
+        for (const [name,value] of fields) {
+          if (!value) continue;
+          add(box,"h3",name);
+          add(box,"p",value);
+        }
+        for (const ref of r.result || []) showResult(add(box,"p"),r,ref);
+        for (const a of files(r)) {
+          if (mime(a).startsWith("image/")) continue;
+          if (usable(a) && ["application/pdf","text/plain"].includes(mime(a))) {
+            add(box,"h3",a.title || "Original report");
+            showFile(add(box,"div"),a,session);
+          } else add(box,"p","This attachment is unavailable in this viewer.");
+        }
+        if (!r.conclusion && !r.conclusionCode?.length && !r.result?.length &&
+            !files(r).some(a => ["application/pdf","text/plain"].includes(mime(a)))) {
+          add(box,"p","A radiology report is not available for this examination.");
+        }
+      }
+      field("report").showModal();
+    }
+
+    // DICOM UIDs consist of numeric components. Never insert arbitrary paths into WADO requests.
+    function uid(value) {
+      return value && value.length <= 64 && /^\d+(\.\d+)+$/.test(value);
+    }
+
+    // Read only approved active endpoints from a study or series. Never use Endpoint.header.
+    async function endpoint(study,ref) {
+      const e = await resolve(study,ref,"Endpoint");
+      if (e.status !== "active") return {};
+      const root = e.address?.replace(/\/+$/,"");
+      if (approved(root,trusted.viewers)) return { viewer:root };
+      if (trusted.dicom.includes(root) && approved(root,trusted.dicom) &&
+          /wado-rs/i.test(e.connectionType?.code)) return { root };
+      return {};
+    }
+
+    // Collect available series without loading pixels. Skip unsupported raw DICOM.
+    // Referenced Media is patient-checked and WADO URLs require all three verified UIDs.
+    async function prepareImages(c,card,buttons) {
+      const groups = [];
+      const images = c.reports.flatMap(files).filter(a => /^image\/(png|jpeg)$/.test(mime(a)) && usable(a));
+      const note = add(card,"p","Checking image availability…");
+      let issue;
+      const viewers = new Set();
+      for (const r of c.reports) {
+        for (const media of r.media || []) {
+          try {
+            const {content} = await resolve(r,media.link,"Media");
+            if (/^image\/(png|jpeg)$/.test(mime(content)) && usable(content)) images.push(content);
+          } catch (error) { issue = error; }
+        }
+        for (const a of files(r)) if (approved(a.url,trusted.viewers)) viewers.add(a.url);
+      }
+      if (images.length) groups.push({name:"Report images",images});
+      const study = c.study;
+      const studyId = study?.identifier?.find(i => i.system === "urn:dicom:uid")?.value?.replace(/^urn:oid:/,"");
+      if (study && (trusted.dicom.length || trusted.viewers.length)) {
+        for (const s of study.series?.length ? study.series : [{}]) {
+          let root;
+          for (const ref of [...(s.endpoint || []),...(study.endpoint || [])]) {
+            try {
+              const service = await endpoint(study,ref);
+              if (service.viewer) viewers.add(service.viewer);
+              root ||= service.root;
+            } catch (error) { issue = error; }
+          }
+          if (!root || !uid(studyId) || !uid(s.uid)) continue;
+          const frames = (s.instance || []).filter(i => uid(i.uid)).sort((a,b) => a.number-b.number)
+            .map(i => ({ rendered:true, contentType:"image/jpeg",
+              url:root + "/studies/" + studyId + "/series/" + s.uid + "/instances/" + i.uid + "/rendered" }));
+          if (frames.length) groups.push({name:s.description || "Series " + (s.number || groups.length+1),images:frames});
+        }
+      }
+      if (!card.isConnected) return;
+      for (const url of viewers) {
+        const link = add(buttons,"a","Open imaging viewer","action");
+        link.href = url;
+        link.rel = "noopener noreferrer";
+        link.target = "_blank";
+      }
+      if (groups.length) action(buttons,"View images",() => openImages(c.title,groups));
+      if (issue && !groups.length && !viewers.size) recovery(note,issue,() => {
+        note.remove();
+        prepareImages(c,card,buttons);
+      },noImages);
+      else note.textContent = groups.length || viewers.size || pending.size ? "" : noImages;
+    }
+
+    const viewer = field("viewer"), scan = field("scan"), stage = field("stage");
+    let groups = [], index = 0, zoom = 1, x = 0, y = 0, drag;
+
+    // Release the previous image before navigation or sign-out.
+    function releaseImage() {
+      frame?.abort();
+      scan.hidden = true;
+      scan.removeAttribute("src");
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = null;
+    }
+
+    // Preserve aspect ratio and constrain pan to the zoomed area.
+    function move(scale = zoom, left = x, top = y) {
+      zoom = Math.max(1,Math.min(8,scale));
+      const dx = stage.clientWidth * (zoom-1)/2, dy = stage.clientHeight * (zoom-1)/2;
+      x = Math.max(-dx,Math.min(dx,left));
+      y = Math.max(-dy,Math.min(dy,top));
+      scan.style.transform = "translate(" + x + "px," + y + "px) scale(" + zoom + ")";
+    }
+
+    // Load only the selected instance. A late response cannot replace a newer frame.
+    async function showImage(number) {
+      const images = groups[field("series").selectedIndex].images;
+      if (number < 0 || number >= images.length) return;
+      releaseImage();
+      const request = frame = new AbortController();
+      index = number;
+      field("prev").disabled = !index;
+      field("next").disabled = index === images.length-1;
+      field("position").textContent = (index+1) + " of " + images.length;
+      const message = field("feedback");
+      message.replaceChildren("Loading image…");
+      move(1,0,0);
+      try {
+        const blob = await attachment(images[index],request.signal);
+        request.signal.throwIfAborted();
+        scan.src = imageUrl = URL.createObjectURL(blob);
+        await scan.decode();
+        request.signal.throwIfAborted();
+        scan.alt = field("exam").textContent + " — image " + field("position").textContent;
+        scan.hidden = false;
+        message.replaceChildren();
+      } catch (error) {
+        if (!request.signal.aborted) recovery(message,error,() => showImage(index),noImages);
+      }
+    }
+
+    // Present the available series and start with the first image.
+    function openImages(title,available) {
+      groups = available;
+      field("exam").textContent = title;
+      field("series").replaceChildren();
+      for (const group of groups) add(field("series"),"option",group.name);
+      viewer.showModal();
+      showImage(0);
+    }
+
+    // Leave the full-window view and discard image references.
+    function closeImages() {
+      releaseImage();
+      groups = [];
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      viewer.classList.remove("expanded");
+      field("full").textContent = "Full screen";
+      field("series").replaceChildren();
+      field("feedback").replaceChildren();
+      field("exam").textContent = scan.alt = "";
+      viewer.close();
+    }
+
+    field("dismiss").onclick = field("report").oncancel = closeReport;
+    field("print").onclick = () => window.print();
+    field("closeImage").onclick = viewer.oncancel = closeImages;
+    field("series").onchange = () => showImage(0);
+    field("prev").onclick = () => showImage(index-1);
+    field("next").onclick = () => showImage(index+1);
+    field("plus").onclick = () => move(zoom*1.4);
+    field("minus").onclick = () => move(zoom/1.4);
+    field("reset").onclick = () => move(1,0,0);
+    // Expand the modal to the viewport, including browsers without native fullscreen.
+    field("full").onclick = async () => {
+      const expand = viewer.classList.toggle("expanded");
+      field("full").textContent = expand ? "Exit full screen" : "Full screen";
+      try {
+        if (expand) await document.documentElement.requestFullscreen?.();
+        else if (document.fullscreenElement) await document.exitFullscreen();
+      } catch { /* Keep the viewport-sized fallback on mobile. */ }
+    };
+    // Pointer capture keeps mouse and touch dragging on the current image.
+    stage.onpointerdown = event => {
+      stage.setPointerCapture(event.pointerId);
+      drag = [event.clientX-x,event.clientY-y];
+    };
+    stage.onpointermove = event => {
+      if (drag) move(zoom,event.clientX-drag[0],event.clientY-drag[1]);
+    };
+    stage.onlostpointercapture = () => { drag = null; };
+    // Arrow keys browse, Shift plus arrows pan, plus and minus zoom.
+    viewer.onkeydown = event => {
+      if (event.target === field("series")) return;
+      const key = event.key;
+      const delta = {ArrowLeft:[-32,0],ArrowRight:[32,0],ArrowUp:[0,-32],ArrowDown:[0,32]}[key];
+      if (event.shiftKey && delta) move(zoom,x+delta[0],y+delta[1]);
+      else if (key === "ArrowRight") showImage(index+1);
+      else if (key === "ArrowLeft") showImage(index-1);
+      else if (key === "+" || key === "=") move(zoom*1.4);
+      else if (key === "-") move(zoom/1.4);
+      else return;
+      event.preventDefault();
+    };
+
+    // Cancel reads, remove visible information and prevent restoring an old record from history.
+    function clearRecord() {
+      lifetime.abort();
+      closeImages();
+      closeReport();
+      records.clear();
+      links.clear();
+      smart = patientId = null;
+      for (const id of ["identity","results","radiology"]) field(id).replaceChildren();
+    }
+    window.addEventListener("pagehide",clearRecord);
+    window.addEventListener("pageshow",event => { if (event.persisted) location.reload(); });
+
     // Finish SMART sign-in, read the selected Patient and show identity before results.
     async function start() {
       const params = new URLSearchParams(location.search);
@@ -198,6 +876,7 @@
         field("sign-out").hidden = false;
         if (!client.patient.id) throw new Error("Missing patient");
         const patient = await client.patient.read();
+        if (patient.resourceType !== "Patient" || patient.id !== client.patient.id || lifetime.signal.aborted) throw new Error();
         field("name").textContent = patientName(patient);
         field("gender").textContent = patient.gender || missing;
         field("birth").textContent = dateLabel(patient.birthDate);
@@ -206,22 +885,24 @@
       } catch (error) {
         field("signed-out").hidden = false;
         if (callback || client || !window.FHIR) {
-          field("error").textContent = "We couldn't open your record. Please sign in again.";
+          field("error").textContent = problem(error,"We couldn't open your record. Please sign in again.");
         }
         return;
       } finally {
         field("status").textContent = "";
       }
       field("results").hidden = false;
+      startRadiology(client);
       try {
         await results(client);
       } catch (error) {
-        field("message").textContent = "We couldn't load your recent results. Please try again later.";
+        if (!lifetime.signal.aborted) recovery(field("message"),error,() => location.reload(),"We couldn't load your recent results. Please try again later.");
       }
     }
 
     // Clear this tab's session and return to the signed-out links.
     field("sign-out").addEventListener("click", function signOut() {
+      clearRecord();
       sessionStorage.clear();
       location.replace("./");
     });
@@ -229,3 +910,4 @@
   </script>
 </body>
 </html>
+
