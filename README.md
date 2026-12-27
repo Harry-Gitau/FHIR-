@@ -9,12 +9,12 @@
 
 ## Try the demo as Avery
 
-1. Open **[AfyaLink](https://harry-gitau.github.io/FHIR-/)** and choose **Sign in with Avery**. If another record is already open, choose **Switch to Avery**.
-2. In the SMART Health IT sandbox, confirm **Avery QRDemo-E936D462** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
+1. Open **[AfyaLink](https://harry-gitau.github.io/FHIR-/)** and choose **Sign in to AfyaLink**. If another record is already open, choose **Switch patient**.
+2. In the SMART Health IT sandbox, select **Avery QRDemo-E936D462** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
 3. Check **Recent results**, then scroll to **Radiology & Imaging**. Choose **View images** and move from image 1 to image 2. Close the viewer and choose **View report** to read the findings and open the PDF.
 4. To test sharing, read the [privacy notes](#sharing-and-privacy) before creating a link. Choose **Sign out** when finished.
 
-**Why can't I find Avery in the list?** The **Other sandbox patients** menu opens the sandbox's standard ten-patient list. Avery has a dedicated sign-in button on the home page. It filters the sandbox picker to synthetic patient `5220769`. The app still uses the patient authorized by SMART for every clinical search.
+**One login for all patients.** The Patient dropdown includes Avery and nine other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
 
 ### What to expect
 
@@ -67,7 +67,7 @@ Identity loads first. Results, reports, studies and documents load independently
 | All loaded radiology exams, including those hidden by search or filters | Access to external provider viewers |
 | Available report details, linked results, supported text, PDFs and accessible images | Unsupported files and raw DICOM studies |
 
-Sharing is enabled only for the two configured sandbox issuers. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
+Sharing is enabled only for the exact approved sandbox issuers, including the shared picker and the two previous launch URLs for existing sessions. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
 
 ---
 
@@ -186,14 +186,14 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 1. Keep the HTML files and `.nojekyll` at the repository root on `main`.
 2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, **main** and **/(root)**. Save and wait for deployment.
 3. Open the [health check](https://harry-gitau.github.io/FHIR-/health.html), then repeat the [Avery walkthrough](#try-the-demo-as-avery) from the site root. For a fork, substitute your own Pages address.
-4. When changing the sandbox patient, keep the picker in `launch.html`, the demo links, displayed name and exact issuer checks in `index.html` in sync. Only enable public sharing for approved synthetic environments.
+4. To change the ten demo choices, edit `demoPatients` in `launch.html` and update `pickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all ten patients appear and keep the demo tip in sync. Only enable public sharing for approved synthetic environments.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| Avery is missing | Return to the site root and choose **Sign in with Avery**. If the dedicated picker is empty, verify that the synthetic record still exists on the public R4 server. |
-| An old patient is still open | Choose **Switch to Avery** or **Sign out** before starting another session. |
+| Avery is missing | Return to the site root and choose **Sign in to AfyaLink**. If Avery is missing from the shared Patient dropdown, verify that the synthetic record still exists on the public R4 server. |
+| An old patient is still open | Choose **Switch patient** or **Sign out** before starting another session. |
 | Sign-in expired or permissions were denied | Sign in again and review the requested permissions. A denied resource may require a server configuration change. |
 | A report opens without an image | Check whether the record supplies image bytes, linked Media or an approved endpoint with accessible instances. |
 | QR sharing is missing or fails | Check the issuer, consent, network access and completion of all three radiology searches. Missing file access or large attachments can prevent sharing. |
