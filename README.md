@@ -5,32 +5,32 @@
 **[Open AfyaLink](https://harry-gitau.github.io/FHIR-/)** · [Health check](https://harry-gitau.github.io/FHIR-/health.html) · [Sharing and privacy](#sharing-and-privacy) · [Run locally](#run-locally)
 
 > [!IMPORTANT]
-> Avery is fictional. Her record includes a calibration report and a separate teaching study using licensed, de-identified human images from TCIA. The images do not depict Avery. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
+> Harrison is fictional. His record includes a calibration report and a separate teaching study using licensed, de-identified human images from TCIA. The images do not depict Harrison. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
 
-## Try the demo as Avery
+## Try the demo as Harrison
 
 1. Open **[AfyaLink](https://harry-gitau.github.io/FHIR-/)** and choose **Sign in to AfyaLink**. If another record is already open, choose **Switch patient**.
-2. In the SMART Health IT sandbox, select **Avery QRDemo-E936D462** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
-3. Open **Imaging** and choose **View images** on Avery’s abdominal CT card. The calibration card retains the report and PDF. The two synthetic test patterns are excluded from the dashboard and new shares.
+2. In the SMART Health IT sandbox, select **Mr. Harrison Kihiti** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
+3. Open **Imaging** and choose **View images** on Harrison’s abdominal CT card. The calibration card retains the report and PDF. The two synthetic test patterns are excluded from the dashboard and new shares.
 4. To test sharing, read the [privacy notes](#sharing-and-privacy) before creating a link. Choose **Sign out** when finished.
 
-**One login for all patients.** The Patient dropdown includes Avery, the CT demo and eight other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
+**One login for all patients.** The Patient dropdown includes Harrison and eight other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
 
 ### View the 16-slice CT series
 
-Select **Avery QRDemo-E936D462** and choose **Imaging → Abdominal CT - 16 slices (TCIA teaching series) → View images**. Use Next image or the arrow keys. The source credit is in View report. The original standalone CT demo is also available.
+Select **Mr. Harrison Kihiti** and choose **Imaging → Abdominal CT - 16 slices (TCIA teaching series) → View images**. Use Next image or the arrow keys. The source credit is in View report.
 
-Under **Share**, each sandbox patient can create one QR for their own read-only dashboard. For Avery, leave **Avery’s record + 16 CT images** selected to include the teaching series alongside her results, reports and PDF. You can also choose the synthetic record alone or the CT series alone. Changing the selection resets consent. The CT-only option uses the educational demo label and excludes Avery’s identity and measurements.
+Under **Share**, each sandbox patient can create one QR for their own read-only dashboard. For Harrison, leave **Harrison’s record + 16 CT images** selected to include the teaching series alongside his results, reports and PDF. You can also choose the synthetic record alone or the CT series alone. Changing the selection resets consent. The CT-only option uses the educational demo label and excludes Harrison’s identity and measurements.
 
 For the teaching series, AfyaLink verifies all 16 ordered JPEGs and the license file against the approved SHA-256 digest before uploading. The separate imaging demo shares just its demo name, study and credit with the images. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
 
 Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From Pancreas-CT, version 2](https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU), The Cancer Imaging Archive, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Case PANCREAS_0051, instances 81–96, rendered as vertically flipped 512 × 512 JPEGs at window center 50 and width 400. These previews are for education only.
 
-### What to expect for Avery
+### What to expect for Harrison
 
-| Section | Avery's demonstration record |
+| Section | Harrison's demonstration record |
 | --- | --- |
-| Overview | Avery QRDemo-E936D462, female, born April 16, 1988. Age is calculated from the birth date. |
+| Overview | Mr. Harrison Kihiti, male, born April 16, 1988. Age is calculated from the birth date. |
 | Height | 168 cm |
 | Blood pressure | 118/76 mmHg |
 | HDL | 58 mg/dL |
@@ -79,7 +79,7 @@ The default snapshot covers one selected patient. Recipients can navigate the ov
 | All loaded exams, including those hidden by filters and the approved CT series where applicable | Access to external provider viewers |
 | Available report details, linked results, supported text, PDFs and accessible images | Unsupported files and raw DICOM studies |
 
-Sharing is enabled only for the exact approved sandbox issuers, including the shared picker. The CT demo also supports its original direct launch URL. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
+Sharing is enabled only for the exact approved sandbox issuers, including the shared picker.  The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
 
 ---
 
@@ -153,11 +153,11 @@ The sandbox consent screen may display “Read all data about the selected patie
 | HDL | `2085-9` | Observation quantity |
 | LDL | `13457-7` | Observation quantity |
 
-Cards use the most recent measurement time, falling back to the publication time. The portal displays the units supplied by the server. A chart requires numeric readings at distinct times with the same unit. Blood pressure has separate systolic and diastolic histories. Avery's single readings do not produce trend lines.
+Cards use the most recent measurement time, falling back to the publication time. The portal displays the units supplied by the server. A chart requires numeric readings at distinct times with the same unit. Blood pressure has separate systolic and diastolic histories. Harrison's single readings do not produce trend lines.
 
 ## Connecting images
 
-Avery’s embedded CT slices work without these optional provider settings. No clinical PACS is configured on the published site.
+Harrison’s embedded CT slices work without these optional provider settings. No clinical PACS is configured on the published site.
 
 <details>
 <summary>Configure external attachments, viewer links and DICOMweb</summary>
@@ -191,14 +191,14 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 
 1. Keep the HTML files and `.nojekyll` at the repository root on `main`.
 2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, **main** and **/(root)**. Save and wait for deployment.
-3. Open the [health check](https://harry-gitau.github.io/FHIR-/health.html), then repeat the [Avery walkthrough](#try-the-demo-as-avery) from the site root. For a fork, substitute your own Pages address.
-4. To change the ten demo choices, edit `demoPatients` in `launch.html` and update `ctPickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all ten patients appear and keep the demo tip in sync. Preserve the CT-specific issuer and file checks in `canShare()` and `ctSnapshot()`.
+3. Open the [health check](https://harry-gitau.github.io/FHIR-/health.html), then repeat the [Harrison walkthrough](#try-the-demo-as-harrison) from the site root. For a fork, substitute your own Pages address.
+4. To change the nine demo choices, edit `demoPatients` in `launch.html` and update `ctPickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all nine patients appear and keep the demo tip in sync. Preserve the CT-specific issuer and file checks in `canShare()` and `ctDocument()`.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| Avery is missing | Return to the site root and choose **Sign in to AfyaLink**. If Avery is missing from the shared Patient dropdown, verify that the synthetic record still exists on the public R4 server. |
+| Harrison is missing | Return to the site root and choose **Sign in to AfyaLink**. If Harrison is missing from the shared Patient dropdown, verify that the synthetic record still exists on the public R4 server. |
 | An old patient is still open | Choose **Switch patient** or **Sign out** before starting another session. |
 | Sign-in expired or permissions were denied | Sign in again and review the requested permissions. A denied resource may require a server configuration change. |
 | A report opens without an image | Check whether the record supplies image bytes, linked Media or an approved endpoint with accessible instances. |
@@ -207,7 +207,7 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 
 ## Verification and limits
 
-The published Avery walkthrough was checked in Chromium for sign-in, four result cards, the CT viewer, a report PDF and the sharing panel. A separate synthetic test exercised QR creation, scanning, decryption and viewing a report and image with the live demo host. Layout checks covered widths of 320, 375, 768 and 1280 pixels.
+The published Harrison walkthrough was checked in Chromium for sign-in, four result cards, the CT viewer, a report PDF and the sharing panel. A separate synthetic test exercised QR creation, scanning, decryption and viewing a report and image with the live demo host. Layout checks covered widths of 320, 375, 768 and 1280 pixels.
 
 Simulated responses covered pagination, mismatched patient references, missing fields, empty searches, authorization errors and rendered WADO-RS images. Live clinical PACS integration, large-file hosting limits, retention guarantees and a formal accessibility audit remain unverified.
 
