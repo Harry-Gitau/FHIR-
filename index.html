@@ -94,11 +94,6 @@
     .hero .sub { font-size:1.12rem; margin:0 0 1.6rem }
     .eyebrow { text-transform:uppercase; letter-spacing:.13em; font-size:.78rem; font-weight:750; color:var(--teal) }
     #demo-login { padding:15px 23px; box-shadow:0 7px 14px #00655c20 }
-    .ct-start { margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid var(--line) }
-    .ct-start .hint { margin-top:.55rem }
-    #ct-card { background:var(--hero); padding:18px; border-radius:16px; margin:16px 0 }
-    #ct-card p { margin:.45rem 0 .9rem }
-    @media print { #ct-card { display:none!important } }
     #demo-login svg { margin-left:12px }
     .hint { font-size:.94rem; color:var(--muted); margin-bottom:0 }
     .features { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin:22px 0 }
@@ -230,11 +225,7 @@
           <h1>Your health,<br><span>connected.</span></h1>
           <p class="sub">Choose a demo record in the SMART sandbox.</p>
           <a class="action primary" id="demo-login" href="./launch.html?list=ct1">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-          <p class="hint">Select <strong>Avery QRDemo-E936D462</strong> for sample results and test patterns.</p>
-          <div class="ct-start">
-            <a class="action" id="ct-login" href="./launch.html">Open CT demo</a>
-            <p class="hint">16 abdominal CT slices · Choose Login and Approve to open the viewer.</p>
-          </div>
+          <p class="hint"><strong>Demo tip</strong> · Select <strong>Avery QRDemo-E936D462</strong> for recent results, 16 abdominal CT teaching images and QR sharing.</p>
         </div>
         <svg class="art" viewBox="0 0 520 430" aria-hidden="true">
  <defs>
@@ -302,11 +293,6 @@
     </section>
     <section id="radiology" hidden>
       <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="4"/><circle cx="12" cy="11" r="6"/><path d="M7 19h10"/></svg> Radiology &amp; Imaging</h2>
-      <div id="ct-card" hidden>
-        <h3>Abdominal CT · 16 slices</h3>
-        <p>The CT series belongs to a separate educational record. This will switch patients and ask you to sign in again.</p>
-        <a class="action primary" id="ct-switch" href="./launch.html">Open CT demo</a>
-      </div>
       <div class="tools">
         <label>Search examinations<input type="search" id="search" placeholder="Name or modality"></label>
         <label>Modality<select id="modality"><option value="">All</option><option value="CR DX">X-ray</option><option>CT</option><option value="MR">MRI</option><option value="US">Ultrasound</option><option>Other</option></select></label>
@@ -319,6 +305,9 @@
     <section id="documents"><h2>Report timeline</h2><div id="timeline"></div></section>
     <section id="share" hidden aria-labelledby="share-heading">
       <span class="eyebrow">AfyaLink · Digital wallet</span><h2 id="share-heading">Share a SMART Health Link</h2>
+      <label id="share-choice" hidden>What to share
+        <select id="scope-choice"><option value="summary">Avery’s synthetic summary</option><option value="ct">16 CT teaching images and source credit only</option></select>
+      </label>
       <p id="share-description">Share a snapshot of your identity, latest readings (excluding historical trends) and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
       <p>Anyone with the link or QR code can read and save this summary without signing in. Signing out or hiding the code won’t revoke it. There is no guaranteed expiration.</p>
       <label><input type="checkbox" id="consent"> I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.</label>
@@ -781,7 +770,14 @@
     function startRadiology(client) {
       smart = client;
       patientId = client.patient.id;
-      field("ct-card").hidden = patientId === ctPatient || !sandboxIssuers.has(client.state.serverUrl);
+      if (patientId === "5220769") {
+        field("share-choice").hidden = false;
+        updateChoice();
+        const bar = add(field("identity"),"div","","actions");
+        const open = action(bar,"Loading CT series…",() => {});
+        open.id = "avery-ct";
+        open.disabled = true;
+      }
       if (patientId === ctPatient) {
         field("share-description").textContent = "Share only the 16 de-identified abdominal CT images, demo name, study description and TCIA credit. These are real human images for educational use. Keep the CC BY 3.0 attribution with the images.";
         field("consent").parentElement.lastChild.textContent = " I agree to upload this encrypted, de-identified CT demonstration to the public api.vaxx.link service.";
@@ -807,6 +803,13 @@
       const key = ref.identifier;
       return key?.system && key.value && resource.identifier?.some(i =>
         i.system === key.system && i.value === key.value);
+    }
+
+    // Keep the licensed study distinct from the synthetic calibration series.
+    function teachingExam(card) {
+      return [card.study,...card.reports].some(r => r?.meta?.tag?.some(t =>
+        t.system === "https://harry-gitau.github.io/FHIR-/demo" && t.code === "avery-tcia-16") ||
+        r?.presentedForm?.some(a => a.title === "CT-081") || r?.description?.includes("TCIA teaching series"));
     }
 
     // Group linked reports under each study and keep unlinked documents as separate cards.
@@ -860,6 +863,18 @@
       list.replaceChildren();
       markSection();
       const all = exams();
+      const shortcut = field("avery-ct");
+      if (shortcut && !pending.size && shortcut.disabled) {
+        const series = all.find(c => teachingExam(c) && c.reports.length);
+        const images = series?.reports.flatMap(files).filter(a => mime(a) === "image/jpeg" && a.data) || [];
+        shortcut.hidden = images.length !== 16;
+        if (!shortcut.hidden) {
+          shortcut.textContent = "View 16 CT slices";
+          shortcut.disabled = false;
+          const card = {...series,...describe(series)};
+          shortcut.onclick = () => openImages(card.title,[{name:"Abdominal CT · Axial slices",images}],card);
+        }
+      }
       // Use the same verified report links as the examination cards, newest first.
       const timeline = field("timeline");
       timeline.replaceChildren();
@@ -888,7 +903,8 @@
         add(head,"h3",c.title);
         const status = unique(c.reports.map(r => r.docStatus || r.status)) || c.study?.status;
         if (status) add(head,"span",status,"badge");
-        add(card,"p",unique([dateLabel(c.date),c.modality,c.body]));
+        if (teachingExam(c)) add(card,"p","De-identified TCIA teaching images for Avery’s fictional record. No clinical interpretation.");
+        add(card,"p",unique([c.date && dateLabel(c.date),c.modality,c.body]));
         if (c.facility) add(card,"p",c.facility);
         const study = c.study;
         if (study) add(card,"p",unique([
@@ -1133,7 +1149,6 @@
       return {groups,issue,viewers};
     }
 
-    let demoOpened = false;
     // Offer image actions after resolving the available series.
     async function prepareImages(c,card,buttons) {
       const note = add(card,"p","Checking image availability…");
@@ -1148,12 +1163,6 @@
       if (groups.length) {
         preview(card,groups[0].images[0],"preview");
         action(buttons,"View images",() => openImages(c.title,groups,c));
-        // Only auto-open the targeted CT launch after SMART confirms the correct patient.
-        if (patientId === ctPatient && smart?.state.serverUrl === directCtIssuer &&
-            !demoOpened && groups[0].images.length === 16 && !document.querySelector("dialog[open]")) {
-          demoOpened = true;
-          openImages(c.title,groups,c);
-        }
       }
       if (issue && !groups.length && !viewers.size) recovery(note,issue,() => {
         note.remove();
@@ -1445,17 +1454,35 @@
       if (series.size) action(buttons,"View images",() => openImages(title,[...series.values()]));
     }
 
+    // Require fresh consent whenever Avery switches between the two separate shares.
+    function updateChoice() {
+      clearCode();
+      const ct = field("scope-choice").value === "ct";
+      field("share-description").textContent = ct ?
+        "Share only the 16 verified de-identified CT images with their educational demo label and TCIA license. No Avery identity or results are included." :
+        "Share Avery’s synthetic identity, recent readings, calibration images and reports. The TCIA teaching series is excluded.";
+      field("consent").parentElement.lastChild.textContent = ct ?
+        " I agree to upload the encrypted de-identified CT demonstration to the public api.vaxx.link service." :
+        " I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.";
+    }
+    field("scope-choice").onchange = updateChoice;
+
+    // The licensed series always uses the restricted, digest-verified CT-only format.
+    function sharingCT() {
+      return patientId === ctPatient || (patientId === "5220769" && field("scope-choice").value === "ct");
+    }
+
     // Create a small R4 collection from the displayed identity and results only.
     async function snapshot() {
       if (!canShare() || pending.size || records.size !== 3) throw new Error();
       const subject = "urn:uuid:" + crypto.randomUUID();
-      if (patientId === ctPatient) return ctSnapshot(subject);
+      if (sharingCT()) return ctSnapshot(subject);
       const patient = { resourceType:"Patient", name:[{text:field("name").textContent}] };
       const gender = field("gender").textContent;
       if (gender !== missing) patient.gender = gender;
       if (field("birth").dataset.date) patient.birthDate = field("birth").dataset.date;
       const documents = [];
-      for (const card of exams()) documents.push(await examDocument(card,subject));
+      for (const card of exams()) if (!teachingExam(card)) documents.push(await examDocument(card,subject));
       return {resourceType:"Bundle",type:"collection",timestamp:new Date().toISOString(),
         entry:[{fullUrl:subject,resource:patient}, ...readings.map(r => ({
           fullUrl:"urn:uuid:" + crypto.randomUUID(),
@@ -1469,7 +1496,7 @@
       const meta = {alg:"dir",enc:"A256GCM",cty:"application/fhir+json"};
       let payload = encoder.encode(JSON.stringify(await snapshot()));
       // Compress only the fixed CT collection. This preserves all JPEG bytes.
-      if (patientId === ctPatient) {
+      if (sharingCT()) {
         meta.zip = "DEF";
         const stream = new Blob([payload]).stream().pipeThrough(new CompressionStream("deflate-raw"));
         payload = await new Response(stream).arrayBuffer();
@@ -1594,12 +1621,6 @@
 
     const directCtIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjEwNzciLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
 
-    // Reuse the SMART launcher with the study-specific picker. Never carry a session across patients.
-    for (const id of ["ct-login","ct-switch"]) {
-      field(id).href = "./launch.html?iss=" + encodeURIComponent(directCtIssuer);
-      field(id).onclick = field("switch-patient").onclick;
-    }
-
     // Only the shared picker and the original CT launch may send the verified CT excerpt.
     function canShare() {
       if (!sharingEnabled || !patientId || smart?.patient?.id !== patientId) return false;
@@ -1643,11 +1664,12 @@
       if (!canShare() || !field("consent").checked ||
           !smart.state.tokenResponse?.access_token || !field("output").hidden) return;
       field("create").disabled = field("consent").disabled = true;
-      if (patientId === ctPatient && typeof CompressionStream === "undefined") {
+      if (sharingCT() && typeof CompressionStream === "undefined") {
         field("share-status").textContent = "Please use a current browser to share this CT series.";
         field("consent").disabled = field("consent").checked = false;
         return;
       }
+      field("scope-choice").disabled = true;
       field("share-status").textContent = "Encrypting the summary…";
       try {
         const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -1660,10 +1682,11 @@
           Authorization:"Bearer " + managementToken});
         lifetime.signal.throwIfAborted();
         showCode(new URL("./",location.href).href + "#shlink:/" +
-          pack({url,key:encode(bytes),label:patientId === ctPatient ? "TCIA CT demonstration" : "Patient summary"}));
+          pack({url,key:encode(bytes),label:sharingCT() ? "TCIA CT demonstration" : "Patient summary"}));
       } catch {
-        field("share-status").textContent = patientId === ctPatient ? "Could not verify or share the 16 original CT images and credit. Wait for loading to finish and try again." : "Could not share the full record. Check that all sections and files are available, then retry.";
+        field("share-status").textContent = sharingCT() ? "Could not verify or share the 16 original CT images and credit. Wait for loading to finish and try again." : "Could not share the full record. Check that all sections and files are available, then retry.";
       } finally {
+        field("scope-choice").disabled = false;
         field("consent").disabled = false;
         field("consent").checked = false;
       }
@@ -1702,5 +1725,6 @@
   </script>
 </body>
 </html>
+
 
 
