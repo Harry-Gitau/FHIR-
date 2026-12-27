@@ -74,8 +74,14 @@
     <p id="status" role="status">Loading your record…</p>
     <p id="error" role="alert"></p>
     <section id="signed-out" hidden>
-      <h2>Sign in to view your record</h2>
-      <p><a href="./launch.html">Sign in</a></p>
+      <h2>Explore a sample patient record</h2>
+      <p>Sign in with the synthetic patient <strong>Avery QRDemo-E936D462</strong> to see recent results, a radiology report, test images and QR sharing.</p>
+      <p>In the SMART sandbox, select Avery, choose <strong>Login</strong>, then <strong>Approve</strong>.</p>
+      <div class="actions">
+        <a class="action primary" id="demo-login" href="./launch.html">Sign in with Avery</a>
+        <a class="action" href="./launch.html">Choose another sandbox patient</a>
+      </div>
+      <br>
       <a href="./health.html">Health check</a>
     </section>
     <section id="identity" aria-label="Patient information" hidden>
@@ -945,7 +951,7 @@
       startRadiology(client);
       try {
         await results(client);
-        if (sharingEnabled && smart?.state.serverUrl === sandbox && !lifetime.signal.aborted) {
+        if (sharingEnabled && sandboxIssuers.has(smart?.state.serverUrl) && !lifetime.signal.aborted) {
           const library = document.createElement("script");
           library.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
           library.integrity = "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";
@@ -1161,10 +1167,15 @@
     field("hide").onclick = clearCode;
     field("consent").onchange = () => { field("create").disabled = !field("consent").checked; };
 
-    // Allow opt-in synthetic sharing only from the exact standalone R4 sandbox.
+    // Allow opt-in synthetic sharing only from the two exact R4 sandbox launch URLs.
     const sharingEnabled = true;
+    // Filter the sandbox picker only. Clinical requests still use client.patient.id.
+    const demoIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
+    field("demo-login").href = "./launch.html?iss=" + encodeURIComponent(demoIssuer);
     const manifestBase = "https://api.vaxx.link/api/shl";
     const sandbox = "https://launch.smarthealthit.org/v/r4/sim/WzMsIiIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0/fhir";
+
+    const sandboxIssuers = new Set([sandbox,demoIssuer]);
 
     // Isolate host requests from SMART authorization, cookies and the page URL.
     async function transfer(url,body,headers = {"Content-Type":"application/json"}) {
@@ -1176,7 +1187,7 @@
 
     // Create a new encrypted share only after a sandbox patient explicitly opts in.
     async function createLink() {
-      if (!sharingEnabled || smart?.state.serverUrl !== sandbox || !field("consent").checked ||
+      if (!sharingEnabled || !sandboxIssuers.has(smart?.state.serverUrl) || !field("consent").checked ||
           !smart.state.tokenResponse?.access_token || !field("output").hidden) return;
       field("create").disabled = field("consent").disabled = true;
       field("share-status").textContent = "Encrypting the summary…";
