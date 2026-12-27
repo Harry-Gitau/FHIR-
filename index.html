@@ -94,6 +94,11 @@
     .hero .sub { font-size:1.12rem; margin:0 0 1.6rem }
     .eyebrow { text-transform:uppercase; letter-spacing:.13em; font-size:.78rem; font-weight:750; color:var(--teal) }
     #demo-login { padding:15px 23px; box-shadow:0 7px 14px #00655c20 }
+    .ct-start { margin-top:1.25rem; padding-top:1.25rem; border-top:1px solid var(--line) }
+    .ct-start .hint { margin-top:.55rem }
+    #ct-card { background:var(--hero); padding:18px; border-radius:16px; margin:16px 0 }
+    #ct-card p { margin:.45rem 0 .9rem }
+    @media print { #ct-card { display:none!important } }
     #demo-login svg { margin-left:12px }
     .hint { font-size:.94rem; color:var(--muted); margin-bottom:0 }
     .features { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin:22px 0 }
@@ -225,7 +230,11 @@
           <h1>Your health,<br><span>connected.</span></h1>
           <p class="sub">Choose a demo record in the SMART sandbox.</p>
           <a class="action primary" id="demo-login" href="./launch.html?list=ct1">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-          <p class="hint"><strong>Demo tip</strong> · Select <strong>Demo AfyaCT-75a9906e</strong> for 16 abdominal CT slices or <strong>Avery QRDemo-E936D462</strong> for results and QR sharing.</p>
+          <p class="hint">Select <strong>Avery QRDemo-E936D462</strong> for sample results and test patterns.</p>
+          <div class="ct-start">
+            <a class="action" id="ct-login" href="./launch.html">Open CT demo</a>
+            <p class="hint">16 abdominal CT slices · Choose Login and Approve to open the viewer.</p>
+          </div>
         </div>
         <svg class="art" viewBox="0 0 520 430" aria-hidden="true">
  <defs>
@@ -293,6 +302,11 @@
     </section>
     <section id="radiology" hidden>
       <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="4"/><circle cx="12" cy="11" r="6"/><path d="M7 19h10"/></svg> Radiology &amp; Imaging</h2>
+      <div id="ct-card" hidden>
+        <h3>Abdominal CT · 16 slices</h3>
+        <p>The CT series belongs to a separate educational record. This will switch patients and ask you to sign in again.</p>
+        <a class="action primary" id="ct-switch" href="./launch.html">Open CT demo</a>
+      </div>
       <div class="tools">
         <label>Search examinations<input type="search" id="search" placeholder="Name or modality"></label>
         <label>Modality<select id="modality"><option value="">All</option><option value="CR DX">X-ray</option><option>CT</option><option value="MR">MRI</option><option value="US">Ultrasound</option><option>Other</option></select></label>
@@ -767,6 +781,7 @@
     function startRadiology(client) {
       smart = client;
       patientId = client.patient.id;
+      field("ct-card").hidden = patientId === ctPatient || !sandboxIssuers.has(client.state.serverUrl);
       if (patientId === ctPatient) {
         field("share-description").textContent = "Share only the 16 de-identified abdominal CT images, demo name, study description and TCIA credit. These are real human images for educational use. Keep the CC BY 3.0 attribution with the images.";
         field("consent").parentElement.lastChild.textContent = " I agree to upload this encrypted, de-identified CT demonstration to the public api.vaxx.link service.";
@@ -1118,6 +1133,7 @@
       return {groups,issue,viewers};
     }
 
+    let demoOpened = false;
     // Offer image actions after resolving the available series.
     async function prepareImages(c,card,buttons) {
       const note = add(card,"p","Checking image availability…");
@@ -1132,6 +1148,12 @@
       if (groups.length) {
         preview(card,groups[0].images[0],"preview");
         action(buttons,"View images",() => openImages(c.title,groups,c));
+        // Only auto-open the targeted CT launch after SMART confirms the correct patient.
+        if (patientId === ctPatient && smart?.state.serverUrl === directCtIssuer &&
+            !demoOpened && groups[0].images.length === 16 && !document.querySelector("dialog[open]")) {
+          demoOpened = true;
+          openImages(c.title,groups,c);
+        }
       }
       if (issue && !groups.length && !viewers.size) recovery(note,issue,() => {
         note.remove();
@@ -1571,6 +1593,12 @@
     const ctPatient = "5221077";
 
     const directCtIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjEwNzciLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
+
+    // Reuse the SMART launcher with the study-specific picker. Never carry a session across patients.
+    for (const id of ["ct-login","ct-switch"]) {
+      field(id).href = "./launch.html?iss=" + encodeURIComponent(directCtIssuer);
+      field(id).onclick = field("switch-patient").onclick;
+    }
 
     // Only the shared picker and the original CT launch may send the verified CT excerpt.
     function canShare() {
