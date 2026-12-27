@@ -69,6 +69,7 @@
   <main>
     <header>
       <h1>My record</h1>
+      <a class="action" id="switch-demo" hidden href="./launch.html?picker=avery">Switch to Avery</a>
       <button id="sign-out" hidden>Sign out</button>
     </header>
     <p id="status" role="status">Loading your record…</p>
@@ -76,10 +77,10 @@
     <section id="signed-out" hidden>
       <h2>Explore a sample patient record</h2>
       <p>Sign in with the synthetic patient <strong>Avery QRDemo-E936D462</strong> to see recent results, a radiology report, test images and QR sharing.</p>
-      <p>In the SMART sandbox, select Avery, choose <strong>Login</strong>, then <strong>Approve</strong>.</p>
+      <p>In the SMART sandbox, open the Patient dropdown and select Avery QRDemo-E936D462, choose <strong>Login</strong>, then <strong>Approve</strong>.</p>
       <div class="actions">
-        <a class="action primary" id="demo-login" href="./launch.html">Sign in with Avery</a>
-        <a class="action" href="./launch.html">Choose another sandbox patient</a>
+        <a class="action primary" id="demo-login" href="./launch.html?picker=avery">Sign in with Avery</a>
+        <a class="action" href="./launch.html?picker=all">Browse the standard sandbox list</a>
       </div>
       <br>
       <a href="./health.html">Health check</a>
@@ -938,6 +939,7 @@
         field("birth").textContent = dateLabel(patient.birthDate);
         field("age").textContent = age(patient.birthDate);
         field("identity").hidden = false;
+        field("switch-demo").hidden = client.state.serverUrl === demoIssuer && patient.id === "5220769";
       } catch (error) {
         field("signed-out").hidden = false;
         if (callback || client || !window.FHIR) {
@@ -966,6 +968,11 @@
     }
 
     // Clear this tab's session and return to the signed-out links.
+    // End the previous app session before requesting the demo patient from SMART.
+    field("switch-demo").onclick = () => {
+      clearRecord();
+      sessionStorage.clear();
+    };
     field("sign-out").addEventListener("click", function signOut() {
       clearRecord();
       sessionStorage.clear();
@@ -1171,7 +1178,6 @@
     const sharingEnabled = true;
     // Filter the sandbox picker only. Clinical requests still use client.patient.id.
     const demoIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
-    field("demo-login").href = "./launch.html?iss=" + encodeURIComponent(demoIssuer);
     const manifestBase = "https://api.vaxx.link/api/shl";
     const sandbox = "https://launch.smarthealthit.org/v/r4/sim/WzMsIiIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0/fhir";
 
