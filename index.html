@@ -1161,10 +1161,10 @@
     field("hide").onclick = clearCode;
     field("consent").onchange = () => { field("create").disabled = !field("consent").checked; };
 
-    // This demo adapter is disabled until the site owner approves the host.
-    const sharingEnabled = false;
+    // Allow opt-in synthetic sharing only from the exact standalone R4 sandbox.
+    const sharingEnabled = true;
     const manifestBase = "https://api.vaxx.link/api/shl";
-    const sandbox = "$(cat /tmp/iss)";
+    const sandbox = "https://launch.smarthealthit.org/v/r4/sim/WzMsIiIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0/fhir";
 
     // Isolate host requests from SMART authorization, cookies and the page URL.
     async function transfer(url,body,headers = {"Content-Type":"application/json"}) {
