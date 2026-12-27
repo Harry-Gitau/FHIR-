@@ -20,9 +20,9 @@
 
 Select **Avery QRDemo-E936D462** and choose **View 16 CT slices**. The same study appears under **Imaging → Abdominal CT - 16 slices (TCIA teaching series)**. Use Next image or the arrow keys. The source credit is in View report. The original standalone CT demo is also available.
 
-Under **Share**, choose Avery’s synthetic summary or the 16 CT teaching images. Changing the selection resets consent. The summary excludes the teaching series. The CT-only snapshot uses the educational demo label and does not include Avery’s identity or results.
+Under **Share**, each sandbox patient can create one QR for their own read-only dashboard. For Avery, leave **Avery’s record + 16 CT images** selected to include the teaching series alongside her results, calibration images, reports and PDF. You can also choose the synthetic record alone or the CT series alone. Changing the selection resets consent. The CT-only option uses the educational demo label and excludes Avery’s identity and measurements.
 
-Only the 16 original demonstration JPEGs and the license file matching the approved SHA-256 digest are accepted. AfyaLink includes the fixed demo name and study label. It excludes other patient fields, reports and measurements. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
+For the teaching series, AfyaLink verifies all 16 ordered JPEGs and the license file against the approved SHA-256 digest before uploading. The separate imaging demo shares just its demo name, study and credit with the images. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
 
 Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From Pancreas-CT, version 2](https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU), The Cancer Imaging Archive, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Case PANCREAS_0051, instances 81–96, rendered as vertically flipped 512 × 512 JPEGs at window center 50 and width 400. These previews are for education only.
 
@@ -70,13 +70,13 @@ Identity loads first. Results, reports, studies and documents load independently
 2. Choose **Create QR code**, then **Copy link** or **Save QR code**. The QR image is generated in the browser.
 3. Open the complete link in a separate browser or scan the QR with a phone. The read-only viewer displays an unverified snapshot. Later record changes require a new link.
 
-The following table describes synthetic records. The CT demo uses the narrower selection described above.
+The default snapshot covers one selected patient. Recipients can navigate the overview, results, trend charts, searchable imaging cards and report timeline without access to the sender’s account. Previously generated links remain unchanged. Create a new QR to include the updated view. If the encrypted file exceeds 1,000,000 characters, the app stops before upload instead of dropping images.
 
 | Included in the snapshot | Excluded |
 | --- | --- |
 | Name, gender and birth date | SMART access tokens, login credentials and the live session |
-| Latest displayed measurements, units and dates | Historical trend charts and older measurements |
-| Synthetic exams, including those hidden by filters. The TCIA study is excluded | Access to external provider viewers |
+| Latest displayed measurements and the dated values used for trend charts | Measurements outside the dashboard |
+| All loaded exams, including those hidden by filters and the approved CT series where applicable | Access to external provider viewers |
 | Available report details, linked results, supported text, PDFs and accessible images | Unsupported files and raw DICOM studies |
 
 Sharing is enabled only for the exact approved sandbox issuers, including the shared picker. The CT demo also supports its original direct launch URL. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
