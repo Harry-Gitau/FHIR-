@@ -5,20 +5,22 @@
 **[Open AfyaLink](https://harry-gitau.github.io/FHIR-/)** · [Health check](https://harry-gitau.github.io/FHIR-/health.html) · [Sharing and privacy](#sharing-and-privacy) · [Run locally](#run-locally)
 
 > [!IMPORTANT]
-> Avery uses synthetic test patterns. The separate CT demo contains publicly licensed, de-identified human images. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
+> Avery is fictional. Her record includes synthetic test patterns and a separate teaching study using licensed, de-identified human images from TCIA. The images do not depict Avery. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
 
 ## Try the demo as Avery
 
 1. Open **[AfyaLink](https://harry-gitau.github.io/FHIR-/)** and choose **Sign in to AfyaLink**. If another record is already open, choose **Switch patient**.
 2. In the SMART Health IT sandbox, select **Avery QRDemo-E936D462** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
-3. Check **Recent results**, then scroll to **Radiology & Imaging**. Choose **View images** and move from image 1 to image 2. Close the viewer and choose **View report** to read the findings and open the PDF.
+3. Choose **View 16 CT slices** on Avery’s profile. For the original two test patterns and the PDF, open the calibration study under **Imaging**.
 4. To test sharing, read the [privacy notes](#sharing-and-privacy) before creating a link. Choose **Sign out** when finished.
 
 **One login for all patients.** The Patient dropdown includes Avery, the CT demo and eight other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
 
 ### View the 16-slice CT series
 
-Choose **Sign in to AfyaLink** or **Switch patient**. Select **Demo AfyaCT-75a9906e** (sandbox ID `5221077`), then **Login** and **Approve**. Open **Imaging → View images**. Use Next image or the arrow keys. This record has no routine measurements. View report contains attribution, without a clinical interpretation. To demonstrate sharing, choose **Share**, confirm the public upload, then **Create QR code**. Recipients can open **View images** without signing in. Use a current browser that supports raw DEFLATE compression.
+Select **Avery QRDemo-E936D462** and choose **View 16 CT slices**. The same study appears under **Imaging → Abdominal CT - 16 slices (TCIA teaching series)**. Use Next image or the arrow keys. The source credit is in View report. The original standalone CT demo is also available.
+
+Under **Share**, choose Avery’s synthetic summary or the 16 CT teaching images. Changing the selection resets consent. The summary excludes the teaching series. The CT-only snapshot uses the educational demo label and does not include Avery’s identity or results.
 
 Only the 16 original demonstration JPEGs and the license file matching the approved SHA-256 digest are accepted. AfyaLink includes the fixed demo name and study label. It excludes other patient fields, reports and measurements. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
 
@@ -33,7 +35,7 @@ Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From 
 | Blood pressure | 118/76 mmHg |
 | HDL | 58 mg/dL |
 | LDL | 102 mg/dL |
-| Imaging | CT calibration phantom with two synthetic PNG test images |
+| Imaging | 16 abdominal CT teaching slices and a calibration phantom with two synthetic PNG test images |
 | Reports | A demonstration conclusion, original text and a PDF |
 
 These are reference values from the public sandbox. The data can change or disappear. The portal reads the record on sign-in and does not substitute sample results when a search is empty.
@@ -74,7 +76,7 @@ The following table describes synthetic records. The CT demo uses the narrower s
 | --- | --- |
 | Name, gender and birth date | SMART access tokens, login credentials and the live session |
 | Latest displayed measurements, units and dates | Historical trend charts and older measurements |
-| All loaded radiology exams, including those hidden by search or filters | Access to external provider viewers |
+| Synthetic exams, including those hidden by filters. The TCIA study is excluded | Access to external provider viewers |
 | Available report details, linked results, supported text, PDFs and accessible images | Unsupported files and raw DICOM studies |
 
 Sharing is enabled only for the exact approved sandbox issuers, including the shared picker. The CT demo also supports its original direct launch URL. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
