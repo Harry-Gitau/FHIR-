@@ -213,7 +213,7 @@
 <span class="brand"><svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true"><rect width="42" height="42" rx="13" fill="#007970"/><path d="M21 10v22M10 21h22" stroke="white" stroke-width="7" stroke-linecap="round"/><path d="M5 22h10l4-6 4 11 4-5h10" stroke="#63dec2" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg>Afya<span>Link</span></span>
       <span class="badge">Sandbox demo</span>
       <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
-      <a class="action" id="switch-patient" hidden href="./launch.html?list=ct1">Switch patient</a>
+      <a class="action" id="switch-patient" hidden href="./launch.html?v=88e8179f">Switch patient</a>
       <button id="sign-out" hidden>Sign out</button>
     </header>
     <p id="status" role="status">Loading your record…</p>
@@ -224,7 +224,7 @@
           <span class="eyebrow">SMART on FHIR R4 · Patient portal</span>
           <h1>Your health,<br><span>connected.</span></h1>
           <p class="sub">Choose a demo record in the SMART sandbox.</p>
-          <a class="action primary" id="demo-login" href="./launch.html?list=ct1">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <a class="action primary" id="demo-login" href="./launch.html?v=88e8179f">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
           <p class="hint"><strong>Demo tip</strong> · Select <strong>Avery QRDemo-E936D462</strong> for recent results, 16 abdominal CT teaching images and QR sharing.</p>
         </div>
         <svg class="art" viewBox="0 0 520 430" aria-hidden="true">
@@ -653,7 +653,7 @@
     function recovery(node, error, retry, fallback) {
       const message = problem(error, fallback);
       node.replaceChildren(message + " ");
-      if (message === expired) add(node, "a", "Sign in").href = "./launch.html";
+      if (message === expired) add(node, "a", "Sign in").href = "./launch.html?v=88e8179f";
       else if (message !== denied) action(node, "Retry", retry);
     }
 
