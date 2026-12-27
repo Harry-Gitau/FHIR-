@@ -11,14 +11,14 @@
 
 1. Open **[AfyaLink](https://harry-gitau.github.io/FHIR-/)** and choose **Sign in to AfyaLink**. If another record is already open, choose **Switch patient**.
 2. In the SMART Health IT sandbox, select **Avery QRDemo-E936D462** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
-3. Choose **View 16 CT slices** on Avery’s profile. For the original two test patterns and the PDF, open the calibration study under **Imaging**.
+3. Open **Imaging** and choose **View images** on Avery’s abdominal CT card. For the original two test patterns and the PDF, open the calibration study under **Imaging**.
 4. To test sharing, read the [privacy notes](#sharing-and-privacy) before creating a link. Choose **Sign out** when finished.
 
 **One login for all patients.** The Patient dropdown includes Avery, the CT demo and eight other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
 
 ### View the 16-slice CT series
 
-Select **Avery QRDemo-E936D462** and choose **View 16 CT slices**. The same study appears under **Imaging → Abdominal CT - 16 slices (TCIA teaching series)**. Use Next image or the arrow keys. The source credit is in View report. The original standalone CT demo is also available.
+Select **Avery QRDemo-E936D462** and choose **Imaging → Abdominal CT - 16 slices (TCIA teaching series) → View images**. Use Next image or the arrow keys. The source credit is in View report. The original standalone CT demo is also available.
 
 Under **Share**, each sandbox patient can create one QR for their own read-only dashboard. For Avery, leave **Avery’s record + 16 CT images** selected to include the teaching series alongside her results, calibration images, reports and PDF. You can also choose the synthetic record alone or the CT series alone. Changing the selection resets consent. The CT-only option uses the educational demo label and excludes Avery’s identity and measurements.
 
