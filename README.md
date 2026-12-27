@@ -5,7 +5,7 @@
 **[Open AfyaLink](https://harry-gitau.github.io/FHIR-/)** · [Health check](https://harry-gitau.github.io/FHIR-/health.html) · [Sharing and privacy](#sharing-and-privacy) · [Run locally](#run-locally)
 
 > [!IMPORTANT]
-> Use synthetic sandbox data only. The images are test patterns for demonstrating the viewer. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
+> Avery uses synthetic test patterns. The separate CT demo contains publicly licensed, de-identified human images. Only synthetic data may be shared by QR. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
 
 ## Try the demo as Avery
 
@@ -14,9 +14,15 @@
 3. Check **Recent results**, then scroll to **Radiology & Imaging**. Choose **View images** and move from image 1 to image 2. Close the viewer and choose **View report** to read the findings and open the PDF.
 4. To test sharing, read the [privacy notes](#sharing-and-privacy) before creating a link. Choose **Sign out** when finished.
 
-**One login for all patients.** The Patient dropdown includes Avery and nine other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
+**One login for all patients.** The Patient dropdown includes Avery, the CT demo and eight other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
 
-### What to expect
+### View the 16-slice CT series
+
+Choose **Sign in to AfyaLink** or **Switch patient**. Select **Demo AfyaCT-75a9906e** (sandbox ID `5221077`), then **Login** and **Approve**. Open **Imaging → View images**. Use Next image or the arrow keys. This record has no routine measurements. View report contains attribution, without a clinical interpretation. QR sharing is disabled for this patient.
+
+Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From Pancreas-CT, version 2](https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU), The Cancer Imaging Archive, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Case PANCREAS_0051, instances 81–96, rendered as vertically flipped 512 × 512 JPEGs at window center 50 and width 400. These previews are for education only.
+
+### What to expect for Avery
 
 | Section | Avery's demonstration record |
 | --- | --- |
@@ -186,7 +192,7 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 1. Keep the HTML files and `.nojekyll` at the repository root on `main`.
 2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, **main** and **/(root)**. Save and wait for deployment.
 3. Open the [health check](https://harry-gitau.github.io/FHIR-/health.html), then repeat the [Avery walkthrough](#try-the-demo-as-avery) from the site root. For a fork, substitute your own Pages address.
-4. To change the ten demo choices, edit `demoPatients` in `launch.html` and update `pickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all ten patients appear and keep the demo tip in sync. Only enable public sharing for approved synthetic environments.
+4. To change the ten demo choices, edit `demoPatients` in `launch.html` and update `ctPickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all ten patients appear and keep the demo tip in sync. Preserve the CT patient exclusion in `canShare()`. Only share approved synthetic records.
 
 ## Troubleshooting
 
