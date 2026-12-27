@@ -213,7 +213,7 @@
 <span class="brand"><svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true"><rect width="42" height="42" rx="13" fill="#007970"/><path d="M21 10v22M10 21h22" stroke="white" stroke-width="7" stroke-linecap="round"/><path d="M5 22h10l4-6 4 11 4-5h10" stroke="#63dec2" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg>Afya<span>Link</span></span>
       <span class="badge">Sandbox demo</span>
       <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
-      <a class="action" id="switch-patient" hidden href="./launch.html">Switch patient</a>
+      <a class="action" id="switch-patient" hidden href="./launch.html?list=ct1">Switch patient</a>
       <button id="sign-out" hidden>Sign out</button>
     </header>
     <p id="status" role="status">Loading your record…</p>
@@ -223,9 +223,9 @@
         <div>
           <span class="eyebrow">SMART on FHIR R4 · Patient portal</span>
           <h1>Your health,<br><span>connected.</span></h1>
-          <p class="sub">Choose a synthetic patient in the SMART sandbox to explore their health record.</p>
-          <a class="action primary" id="demo-login" href="./launch.html">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-          <p class="hint"><strong>Demo tip</strong> · Select <strong>Avery QRDemo-E936D462</strong> to explore medical imaging and QR sharing.</p>
+          <p class="sub">Choose a demo record in the SMART sandbox.</p>
+          <a class="action primary" id="demo-login" href="./launch.html?list=ct1">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <p class="hint"><strong>Demo tip</strong> · Select <strong>Demo AfyaCT-75a9906e</strong> for 16 abdominal CT slices or <strong>Avery QRDemo-E936D462</strong> for results and QR sharing.</p>
         </div>
         <svg class="art" viewBox="0 0 520 430" aria-hidden="true">
  <defs>
@@ -272,7 +272,7 @@
       </div>
       <div class="features"><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#pulse"/></svg></div><h2>Recent results</h2><p>Check blood pressure, height and cholesterol readings.</p></article><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#image"/></svg></div><h2>Radiology & imaging</h2><p>Explore test images and read the original report.</p></article><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#shareicon"/></svg></div><h2>Share by QR code</h2><p>Create a read-only snapshot with a SMART Health Link.</p></article></div>
       <footer>
-      <span>SMART Health IT sandbox · Synthetic data only</span>
+      <span>SMART Health IT sandbox · Educational use only</span>
       <a href="./health.html">Health check</a></footer>
     </section>
     <div id="dashboard" hidden>
@@ -590,7 +590,7 @@
       field("message").classList.add("done");
       field("rows").replaceChildren();
       showHistory(items);
-      field("message").textContent = items.length ? "" :
+      field("message").textContent = items.length ? "" : patientId === ctPatient ? "This imaging demo has no measurements. See Radiology & Imaging below." :
         "This sandbox patient has no matching observations.";
       if (!items.length) return;
 
@@ -767,6 +767,9 @@
     function startRadiology(client) {
       smart = client;
       patientId = client.patient.id;
+      if (patientId === ctPatient) {
+        add(field("identity"),"p","Open Imaging → View images for 16 de-identified CT slices from TCIA. For education only. QR sharing is disabled for this record.");
+      }
       base = client.state.serverUrl.replace(/\/+$/, "") + "/";
       if (!base.startsWith("https://")) throw new Error();
       field("radiology").hidden = false;
@@ -1089,7 +1092,7 @@
         }
         for (const a of files(r)) if (approved(a.url,trusted.viewers)) viewers.add(a.url);
       }
-      if (images.length) groups.push({name:"Report images",images});
+      if (images.length) groups.push({name:patientId === ctPatient ? "Abdominal CT · Axial slices" : "Report images",images});
       const study = c.study;
       const studyId = study?.identifier?.find(i => i.system === "urn:dicom:uid")?.value?.replace(/^urn:oid:/,"");
       if (study && (trusted.dicom.length || trusted.viewers.length)) {
@@ -1302,7 +1305,7 @@
       startRadiology(client);
       try {
         await results(client);
-        if (sharingEnabled && sandboxIssuers.has(smart?.state.serverUrl) && !lifetime.signal.aborted) {
+        if (canShare() && !lifetime.signal.aborted) {
           const library = document.createElement("script");
           library.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
           library.integrity = "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";
@@ -1419,7 +1422,7 @@
 
     // Create a small R4 collection from the displayed identity and results only.
     async function snapshot() {
-      if (pending.size || records.size !== 3) throw new Error();
+      if (!canShare() || pending.size || records.size !== 3) throw new Error();
       const subject = "urn:uuid:" + crypto.randomUUID();
       const patient = { resourceType:"Patient", name:[{text:field("name").textContent}] };
       const gender = field("gender").textContent;
@@ -1533,7 +1536,15 @@
 
     // Keep prior signed-in sandbox sessions working. Match the new picker URL exactly.
     const pickerIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjksYTlkZDY5YzEtYjk0YS00NDM0LTgyMzktNDhkMjY0YjM5NzQ2LDdkM2FlYzRjLTBmOGYtNGJkZS1iNmMyLTM3ZmRiMmM1MzdkOCwwZDFjNGVlMy0wODRkLTQ4MTgtOTY4OS03ODNlOTQxNjI3NDgsMjA5NGI2ZmEtMDFiNi00ZDBjLWJlZjQtMzg5MzExODE3MzJlLGExOTZiMzE3LTI3MTktNDczOS1iNDQ5LTRhYzVlYzRmY2U2MixkYzg3N2IyMC0wODFkLTQxMDktOWU5Ny05OWYwZmRjNTgyODcsZGJhMzQ5NDYtOTFjNi00NjRiLWI4ZWItYzAyZjAxZTIzYzRmLGQxNmMxNjdmLTFiODctZWY2Yi1iM2EwLWQwYzU5MWMxOTQwNCxlODlhZjcxZC00YWE0LTIyMzctZTcxZC02ZmE4ZTRiNWFmMDkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
-    const sandboxIssuers = new Set([sandbox,demoIssuer,pickerIssuer]);
+    const ctPickerIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjksYTlkZDY5YzEtYjk0YS00NDM0LTgyMzktNDhkMjY0YjM5NzQ2LDdkM2FlYzRjLTBmOGYtNGJkZS1iNmMyLTM3ZmRiMmM1MzdkOCwwZDFjNGVlMy0wODRkLTQ4MTgtOTY4OS03ODNlOTQxNjI3NDgsMjA5NGI2ZmEtMDFiNi00ZDBjLWJlZjQtMzg5MzExODE3MzJlLGExOTZiMzE3LTI3MTktNDczOS1iNDQ5LTRhYzVlYzRmY2U2MixkYzg3N2IyMC0wODFkLTQxMDktOWU5Ny05OWYwZmRjNTgyODcsZGJhMzQ5NDYtOTFjNi00NjRiLWI4ZWItYzAyZjAxZTIzYzRmLGQxNmMxNjdmLTFiODctZWY2Yi1iM2EwLWQwYzU5MWMxOTQwNCw1MjIxMDc3IiwiIiwiQVVUTyIsMCwwLDAsIiIsIiIsIiIsIiIsIiIsIiIsIiIsMCwxLCIiXQ/fhir";
+    const sandboxIssuers = new Set([sandbox,demoIssuer,pickerIssuer,ctPickerIssuer]);
+    const ctPatient = "5221077";
+
+    // A public, de-identified CT study is not synthetic. Exclude it even on the shared issuer.
+    function canShare() {
+      return sharingEnabled && sandboxIssuers.has(smart?.state.serverUrl) &&
+        !!patientId && smart.patient.id === patientId && patientId !== ctPatient;
+    }
 
     // Isolate host requests from SMART authorization, cookies and the page URL.
     async function transfer(url,body,headers = {"Content-Type":"application/json"}) {
@@ -1545,7 +1556,7 @@
 
     // Create a new encrypted share only after a sandbox patient explicitly opts in.
     async function createLink() {
-      if (!sharingEnabled || !sandboxIssuers.has(smart?.state.serverUrl) || !field("consent").checked ||
+      if (!canShare() || !field("consent").checked ||
           !smart.state.tokenResponse?.access_token || !field("output").hidden) return;
       field("create").disabled = field("consent").disabled = true;
       field("share-status").textContent = "Encrypting the summary…";
