@@ -213,7 +213,7 @@
 <span class="brand"><svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true"><rect width="42" height="42" rx="13" fill="#007970"/><path d="M21 10v22M10 21h22" stroke="white" stroke-width="7" stroke-linecap="round"/><path d="M5 22h10l4-6 4 11 4-5h10" stroke="#63dec2" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg>Afya<span>Link</span></span>
       <span class="badge">Sandbox demo</span>
       <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
-      <a class="action" id="switch-patient" hidden href="./launch.html?v=88e8179f">Switch patient</a>
+      <a class="action" id="switch-patient" hidden href="./launch.html?v=hk5224607">Switch patient</a>
       <button id="sign-out" hidden>Sign out</button>
     </header>
     <p id="status" role="status">Loading your record…</p>
@@ -224,8 +224,8 @@
           <span class="eyebrow">SMART on FHIR R4 · Patient portal</span>
           <h1>Your health,<br><span>connected.</span></h1>
           <p class="sub">Choose a demo record in the SMART sandbox.</p>
-          <a class="action primary" id="demo-login" href="./launch.html?v=88e8179f">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-          <p class="hint"><strong>Demo tip</strong> · Select <strong>Avery QRDemo-E936D462</strong> for recent results, 16 abdominal CT teaching images and QR sharing.</p>
+          <a class="action primary" id="demo-login" href="./launch.html?v=hk5224607">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <p class="hint"><strong>Demo tip</strong> · Select <strong>Mr. Harrison Kihiti</strong> for recent results, 16 abdominal CT teaching images and QR sharing.</p>
         </div>
         <svg class="art" viewBox="0 0 520 430" aria-hidden="true">
  <defs>
@@ -306,7 +306,7 @@
     <section id="share" hidden aria-labelledby="share-heading">
       <span class="eyebrow">AfyaLink · Digital wallet</span><h2 id="share-heading">Share a SMART Health Link</h2>
       <label id="share-choice" hidden>What to share
-        <select id="scope-choice"><option value="complete">Avery’s record + 16 CT images</option><option value="summary">Avery’s synthetic summary</option><option value="ct">16 CT teaching images and source credit only</option></select>
+        <select id="scope-choice"><option value="complete">Harrison’s record + 16 CT images</option><option value="summary">Harrison’s synthetic summary</option><option value="ct">16 CT teaching images and source credit only</option></select>
       </label>
       <p id="share-description">Share a snapshot of your identity, latest readings, measurement history and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
       <p>Anyone with the link or QR code can read and save this summary without signing in. Signing out or hiding the code won’t revoke it. There is no guaranteed expiration.</p>
@@ -653,7 +653,7 @@
     function recovery(node, error, retry, fallback) {
       const message = problem(error, fallback);
       node.replaceChildren(message + " ");
-      if (message === expired) add(node, "a", "Sign in").href = "./launch.html?v=88e8179f";
+      if (message === expired) add(node, "a", "Sign in").href = "./launch.html?v=hk5224607";
       else if (message !== denied) action(node, "Retry", retry);
     }
 
@@ -774,7 +774,7 @@
     function startRadiology(client) {
       smart = client;
       patientId = client.patient.id;
-      if (patientId === "5220769") {
+      if (patientId === "5224607") {
         field("share-choice").hidden = false;
         updateChoice();
       }
@@ -805,17 +805,17 @@
         i.system === key.system && i.value === key.value);
     }
 
-    // Keep Avery’s original sandbox calibration report and PDF, but omit its test patterns
+    // Keep Harrison’s original sandbox calibration report and PDF, but omit its test patterns
     // from the dashboard and new shares. Match only the known study or report during loading.
     function calibrationOnly(card) {
-      return patientId === "5220769" && (card.study?.id === "5220774" ||
-        card.reports.some(r => r.resourceType === "DiagnosticReport" && r.id === "5220776"));
+      return patientId === "5224607" && (card.study?.id === "5224612" ||
+        card.reports.some(r => r.resourceType === "DiagnosticReport" && r.id === "5224613"));
     }
 
     // Keep the licensed study distinct from the synthetic calibration series.
     function teachingExam(card) {
       return [card.study,...card.reports].some(r => r?.meta?.tag?.some(t =>
-        t.system === "https://harry-gitau.github.io/FHIR-/demo" && t.code === "avery-tcia-16") ||
+        t.system === "https://harry-gitau.github.io/FHIR-/demo" && t.code === "harrison-tcia-16") ||
         r?.presentedForm?.some(a => a.title === "CT-081") || r?.description?.includes("TCIA teaching series"));
     }
 
@@ -904,7 +904,7 @@
         add(head,"h3",c.title);
         const status = unique(c.reports.map(r => r.docStatus || r.status)) || c.study?.status;
         if (status) add(head,"span",status,"badge");
-        if (teachingExam(c)) add(card,"p","De-identified TCIA teaching images for Avery’s fictional record. No clinical interpretation.");
+        if (teachingExam(c)) add(card,"p","De-identified TCIA teaching images for Harrison’s fictional record. No clinical interpretation.");
         add(card,"p",unique([c.date && dateLabel(c.date),c.modality,c.body]));
         if (c.facility) add(card,"p",c.facility);
         const study = c.study;
@@ -1464,32 +1464,32 @@
       if (series.size) action(buttons,doc.type?.text === "Abdominal CT · 16 axial images" ? "View 16 CT slices" : "View images",() => openImages(title,[...series.values()]));
     }
 
-    // Require fresh consent whenever Avery switches between sharing options.
+    // Require fresh consent whenever Harrison switches between sharing options.
     function updateChoice() {
       clearCode();
       if (field("scope-choice").value === "complete") {
-        field("share-description").textContent = "One QR code includes Avery’s fictional profile, latest results, measurement history, reports, PDF and 16 de-identified human CT teaching images from TCIA. The scans do not depict Avery. Keep the source credit with the images.";
-        field("consent").parentElement.lastChild.textContent = " I agree to upload Avery’s encrypted demo record including all 16 de-identified CT images to the public api.vaxx.link service.";
+        field("share-description").textContent = "One QR code includes Harrison’s fictional profile, latest results, measurement history, reports, PDF and 16 de-identified human CT teaching images from TCIA. The scans do not depict Harrison. Keep the source credit with the images.";
+        field("consent").parentElement.lastChild.textContent = " I agree to upload Harrison’s encrypted demo record including all 16 de-identified CT images to the public api.vaxx.link service.";
         return;
       }
       const ct = field("scope-choice").value === "ct";
       field("share-description").textContent = ct ?
-        "Share only the 16 verified de-identified CT images with their educational demo label and TCIA license. No Avery identity or results are included." :
-        "Share Avery’s synthetic identity, recent readings, measurement history and reports. The TCIA teaching series is excluded.";
+        "Share only the 16 verified de-identified CT images with their educational demo label and TCIA license. No Harrison identity or results are included." :
+        "Share Harrison’s synthetic identity, recent readings, measurement history and reports. The TCIA teaching series is excluded.";
       field("consent").parentElement.lastChild.textContent = ct ?
         " I agree to upload the encrypted de-identified CT demonstration to the public api.vaxx.link service." :
         " I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.";
     }
     field("scope-choice").onchange = updateChoice;
 
-    // Only Avery can combine her synthetic summary and the verified teaching series.
+    // Only Harrison can combine his synthetic summary and the verified teaching series.
     function combinedShare() {
-      return patientId === "5220769" && field("scope-choice").value === "complete";
+      return patientId === "5224607" && field("scope-choice").value === "complete";
     }
 
     // Both CT modes verify the exact licensed files before upload.
     function sharingCT() {
-      return combinedShare() || patientId === ctPatient || (patientId === "5220769" && field("scope-choice").value === "ct");
+      return combinedShare() || patientId === ctPatient || (patientId === "5224607" && field("scope-choice").value === "ct");
     }
 
     // Collect the displayed patient, readings, trends and exams after all SMART searches succeed.
@@ -1667,7 +1667,7 @@
 
     // Keep prior signed-in sandbox sessions working. Match the new picker URL exactly.
     const pickerIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjksYTlkZDY5YzEtYjk0YS00NDM0LTgyMzktNDhkMjY0YjM5NzQ2LDdkM2FlYzRjLTBmOGYtNGJkZS1iNmMyLTM3ZmRiMmM1MzdkOCwwZDFjNGVlMy0wODRkLTQ4MTgtOTY4OS03ODNlOTQxNjI3NDgsMjA5NGI2ZmEtMDFiNi00ZDBjLWJlZjQtMzg5MzExODE3MzJlLGExOTZiMzE3LTI3MTktNDczOS1iNDQ5LTRhYzVlYzRmY2U2MixkYzg3N2IyMC0wODFkLTQxMDktOWU5Ny05OWYwZmRjNTgyODcsZGJhMzQ5NDYtOTFjNi00NjRiLWI4ZWItYzAyZjAxZTIzYzRmLGQxNmMxNjdmLTFiODctZWY2Yi1iM2EwLWQwYzU5MWMxOTQwNCxlODlhZjcxZC00YWE0LTIyMzctZTcxZC02ZmE4ZTRiNWFmMDkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
-    const ctPickerIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjksYTlkZDY5YzEtYjk0YS00NDM0LTgyMzktNDhkMjY0YjM5NzQ2LDdkM2FlYzRjLTBmOGYtNGJkZS1iNmMyLTM3ZmRiMmM1MzdkOCwwZDFjNGVlMy0wODRkLTQ4MTgtOTY4OS03ODNlOTQxNjI3NDgsMjA5NGI2ZmEtMDFiNi00ZDBjLWJlZjQtMzg5MzExODE3MzJlLGExOTZiMzE3LTI3MTktNDczOS1iNDQ5LTRhYzVlYzRmY2U2MixkYzg3N2IyMC0wODFkLTQxMDktOWU5Ny05OWYwZmRjNTgyODcsZGJhMzQ5NDYtOTFjNi00NjRiLWI4ZWItYzAyZjAxZTIzYzRmLGQxNmMxNjdmLTFiODctZWY2Yi1iM2EwLWQwYzU5MWMxOTQwNCw1MjIxMDc3IiwiIiwiQVVUTyIsMCwwLDAsIiIsIiIsIiIsIiIsIiIsIiIsIiIsMCwxLCIiXQ/fhir";
+    const ctPickerIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjQ2MDcsYTlkZDY5YzEtYjk0YS00NDM0LTgyMzktNDhkMjY0YjM5NzQ2LDdkM2FlYzRjLTBmOGYtNGJkZS1iNmMyLTM3ZmRiMmM1MzdkOCwwZDFjNGVlMy0wODRkLTQ4MTgtOTY4OS03ODNlOTQxNjI3NDgsMjA5NGI2ZmEtMDFiNi00ZDBjLWJlZjQtMzg5MzExODE3MzJlLGExOTZiMzE3LTI3MTktNDczOS1iNDQ5LTRhYzVlYzRmY2U2MixkYzg3N2IyMC0wODFkLTQxMDktOWU5Ny05OWYwZmRjNTgyODcsZGJhMzQ5NDYtOTFjNi00NjRiLWI4ZWItYzAyZjAxZTIzYzRmLGQxNmMxNjdmLTFiODctZWY2Yi1iM2EwLWQwYzU5MWMxOTQwNCIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0/fhir";
     const sandboxIssuers = new Set([sandbox,demoIssuer,pickerIssuer,ctPickerIssuer]);
     const ctPatient = "5221077";
 
