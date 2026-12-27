@@ -181,7 +181,7 @@
       main>header { gap:8px;padding:14px 0 }
     }
     @media print {
-      nav,#theme,#share,#strip,#dashboard .tools,#sign-out,#switch-demo,.actions,button,main>header .badge { display:none!important }
+      nav,#theme,#share,#strip,#dashboard .tools,#sign-out,#switch-patient,.actions,button,main>header .badge { display:none!important }
       #dashboard:not([hidden]) { display:block }
       #identity,#identity dt,#identity .eyebrow,body,section,article { background:white!important; color:black!important }
       article,li { break-inside:avoid }
@@ -192,7 +192,7 @@
       main>header .brand { font-size:1.2rem }
       .brand svg { margin-right:6px; width:29px }
       #theme { padding:8px }
-      #switch-demo,#sign-out { padding:9px 12px }
+      #switch-patient,#sign-out { padding:9px 12px }
       nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
       .features article { display:grid; grid-template-columns:auto 1fr; align-items:center }
       .features .tile { margin:0 12px 0 0 }
@@ -213,7 +213,7 @@
 <span class="brand"><svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true"><rect width="42" height="42" rx="13" fill="#007970"/><path d="M21 10v22M10 21h22" stroke="white" stroke-width="7" stroke-linecap="round"/><path d="M5 22h10l4-6 4 11 4-5h10" stroke="#63dec2" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg>Afya<span>Link</span></span>
       <span class="badge">Sandbox demo</span>
       <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
-      <a class="action" id="switch-demo" hidden href="./launch.html?iss=https%3A%2F%2Flaunch.smarthealthit.org%2Fv%2Fr4%2Fsim%2FWzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd%2Ffhir">Switch to Avery</a>
+      <a class="action" id="switch-patient" hidden href="./launch.html">Switch patient</a>
       <button id="sign-out" hidden>Sign out</button>
     </header>
     <p id="status" role="status">Loading your record…</p>
@@ -223,9 +223,9 @@
         <div>
           <span class="eyebrow">SMART on FHIR R4 · Patient portal</span>
           <h1>Your health,<br><span>connected.</span></h1>
-          <p class="sub">Explore a sample health record with Avery, a synthetic patient in the SMART sandbox.</p>
-          <a class="action primary" id="demo-login" href="./launch.html?iss=https%3A%2F%2Flaunch.smarthealthit.org%2Fv%2Fr4%2Fsim%2FWzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd%2Ffhir">Sign in with Avery<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
-          <p class="hint">Confirm <strong>Avery QRDemo-E936D462</strong> in the sandbox, then choose <strong>Login</strong> and <strong>Approve</strong>.</p>
+          <p class="sub">Choose a synthetic patient in the SMART sandbox to explore their health record.</p>
+          <a class="action primary" id="demo-login" href="./launch.html">Sign in to AfyaLink<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <p class="hint"><strong>Demo tip</strong> · Select <strong>Avery QRDemo-E936D462</strong> to explore medical imaging and QR sharing.</p>
         </div>
         <svg class="art" viewBox="0 0 520 430" aria-hidden="true">
  <defs>
@@ -272,11 +272,7 @@
       </div>
       <div class="features"><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#pulse"/></svg></div><h2>Recent results</h2><p>Check blood pressure, height and cholesterol readings.</p></article><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#image"/></svg></div><h2>Radiology & imaging</h2><p>Explore test images and read the original report.</p></article><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#shareicon"/></svg></div><h2>Share by QR code</h2><p>Create a read-only snapshot with a SMART Health Link.</p></article></div>
       <footer>
-      <details style="margin:1.25rem 0">
-        <summary style="cursor:pointer">Other sandbox patients</summary>
-        <p>The standard list shows ten other patients. Use “Sign in with Avery” above for the radiology demo.</p>
-        <a href="./launch.html?picker=all">Browse other patients</a>
-      </details>
+      <span>SMART Health IT sandbox · Synthetic data only</span>
       <a href="./health.html">Health check</a></footer>
     </section>
     <div id="dashboard" hidden>
@@ -1292,7 +1288,7 @@
         field("dashboard").hidden = false;
         field("identity").hidden = false;
         markSection();
-        field("switch-demo").hidden = client.state.serverUrl === demoIssuer && patient.id === "5220769";
+        field("switch-patient").hidden = false;
       } catch (error) {
         field("signed-out").hidden = false;
         if (callback || client || !window.FHIR) {
@@ -1322,8 +1318,8 @@
     }
 
     // Clear this tab's session and return to the signed-out links.
-    // End the previous app session before requesting the demo patient from SMART.
-    field("switch-demo").onclick = () => {
+    // End the previous app session before returning to the shared SMART picker.
+    field("switch-patient").onclick = () => {
       clearRecord();
       sessionStorage.clear();
     };
@@ -1528,14 +1524,16 @@
     field("hide").onclick = clearCode;
     field("consent").onchange = () => { field("create").disabled = !field("consent").checked; };
 
-    // Allow opt-in synthetic sharing only from the two exact R4 sandbox launch URLs.
+    // Allow opt-in synthetic sharing only from approved R4 sandbox launch URLs.
     const sharingEnabled = true;
     // Filter the sandbox picker only. Clinical requests still use client.patient.id.
     const demoIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
     const manifestBase = "https://api.vaxx.link/api/shl";
     const sandbox = "https://launch.smarthealthit.org/v/r4/sim/WzMsIiIsIiIsIkFVVE8iLDAsMCwwLCIiLCIiLCIiLCIiLCIiLCIiLCIiLDAsMSwiIl0/fhir";
 
-    const sandboxIssuers = new Set([sandbox,demoIssuer]);
+    // Keep prior signed-in sandbox sessions working. Match the new picker URL exactly.
+    const pickerIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjksYTlkZDY5YzEtYjk0YS00NDM0LTgyMzktNDhkMjY0YjM5NzQ2LDdkM2FlYzRjLTBmOGYtNGJkZS1iNmMyLTM3ZmRiMmM1MzdkOCwwZDFjNGVlMy0wODRkLTQ4MTgtOTY4OS03ODNlOTQxNjI3NDgsMjA5NGI2ZmEtMDFiNi00ZDBjLWJlZjQtMzg5MzExODE3MzJlLGExOTZiMzE3LTI3MTktNDczOS1iNDQ5LTRhYzVlYzRmY2U2MixkYzg3N2IyMC0wODFkLTQxMDktOWU5Ny05OWYwZmRjNTgyODcsZGJhMzQ5NDYtOTFjNi00NjRiLWI4ZWItYzAyZjAxZTIzYzRmLGQxNmMxNjdmLTFiODctZWY2Yi1iM2EwLWQwYzU5MWMxOTQwNCxlODlhZjcxZC00YWE0LTIyMzctZTcxZC02ZmE4ZTRiNWFmMDkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
+    const sandboxIssuers = new Set([sandbox,demoIssuer,pickerIssuer]);
 
     // Isolate host requests from SMART authorization, cookies and the page URL.
     async function transfer(url,body,headers = {"Content-Type":"application/json"}) {
