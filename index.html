@@ -306,9 +306,9 @@
     <section id="share" hidden aria-labelledby="share-heading">
       <span class="eyebrow">AfyaLink · Digital wallet</span><h2 id="share-heading">Share a SMART Health Link</h2>
       <label id="share-choice" hidden>What to share
-        <select id="scope-choice"><option value="summary">Avery’s synthetic summary</option><option value="ct">16 CT teaching images and source credit only</option></select>
+        <select id="scope-choice"><option value="complete">Avery’s record + 16 CT images</option><option value="summary">Avery’s synthetic summary</option><option value="ct">16 CT teaching images and source credit only</option></select>
       </label>
-      <p id="share-description">Share a snapshot of your identity, latest readings (excluding historical trends) and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
+      <p id="share-description">Share a snapshot of your identity, latest readings, measurement history and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
       <p>Anyone with the link or QR code can read and save this summary without signing in. Signing out or hiding the code won’t revoke it. There is no guaranteed expiration.</p>
       <label><input type="checkbox" id="consent"> I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.</label>
       <div class="actions"><button id="create" class="primary" disabled>Create QR code</button></div>
@@ -325,7 +325,7 @@
     </section>
     </div></div>
     <section id="snapshot" hidden>
-      <h1>Shared patient summary</h1>
+      <strong>Shared health record · Read only</strong>
       <p>Unverified sandbox snapshot. For demonstration only.</p>
       <div id="summary"></div>
       <a href="./">Return to the app</a>
@@ -403,6 +403,10 @@
         }
         const points = values.filter(v => v.unit && v.unit === values[0].unit).reverse();
         if (points.length < 2 || points[0].at === points.at(-1).at) continue;
+        if (smart) for (const point of points) trends.push({
+          code:{coding:[{system:"http://loinc.org",code}],text:title},
+          effectiveDateTime:point.date,valueQuantity:{value:point.value,unit:point.unit}
+        });
         const panel = add(box,"details");
         add(panel,"summary",title+" history ("+points.length+")");
         const numbers = points.map(v => v.value);
@@ -544,7 +548,7 @@
       number.textContent = reading ? [reading.value, reading.unit].join(" ").trim() : missing;
       result.append(number);
       const date = timestamp(item);
-      readings.push({ label, value:number.textContent, date });
+      if (smart) readings.push({ label, value:number.textContent, date });
       if (date) {
         const time = document.createElement("time");
         time.dateTime = date;
@@ -589,7 +593,7 @@
       const items = resources.filter(item =>
         item.status !== "cancelled" && codes.some(code => hasCode(item,code))
       ).sort((a,b) => measuredAt(b)-measuredAt(a));
-      readings.length = 0;
+      readings.length = trends.length = 0;
       field("message").classList.add("done");
       field("rows").replaceChildren();
       showHistory(items);
@@ -857,6 +861,20 @@
       return { title,date,codes,modality,body,facility };
     }
 
+    // Filter and sort loaded exam titles, modalities and dates locally in either dashboard.
+    function filterExams(all) {
+      const term = field("search").value.trim().toLowerCase();
+      const filter = field("modality").value;
+      const direction = field("order").selectedIndex ? 1 : -1;
+      const visible = all.filter(c =>
+        [c.title,c.modality,...c.codes].join(" ").toLowerCase().includes(term) &&
+        (!filter || (filter === "Other" ? !c.codes.some(x => ["CR","DX","CT","MR","US"].includes(x)) :
+          c.codes.some(x => filter.split(" ").includes(x)))));
+      visible.sort((a,b) => !a.date || !b.date ? Number(!a.date)-Number(!b.date) :
+        direction * (Date.parse(a.date)-Date.parse(b.date)));
+      return visible;
+    }
+
     // Filter loaded records only. Keep missing dates last in either sort order.
     function renderRadiologyCards() {
       const list = field("cards");
@@ -886,15 +904,7 @@
         action(entry,c.title,() => openReport(c));
       }
       if (!reports.length) add(timeline,"p",pending.size ? "Loading reports…" : "No reports available.");
-      const term = field("search").value.trim().toLowerCase();
-      const filter = field("modality").value;
-      const direction = field("order").selectedIndex ? 1 : -1;
-      const visible = all.map(c => ({...c,...describe(c)})).filter(c =>
-        [c.title,c.modality,...c.codes].join(" ").toLowerCase().includes(term) &&
-        (!filter || (filter === "Other" ? !c.codes.some(x => ["CR","DX","CT","MR","US"].includes(x)) :
-          c.codes.some(x => filter.split(" ").includes(x)))));
-      visible.sort((a,b) => !a.date || !b.date ? Number(!a.date)-Number(!b.date) :
-        direction * (Date.parse(a.date)-Date.parse(b.date)));
+      const visible = filterExams(all.map(c => ({...c,...describe(c)})));
       field("count").textContent = all.length ? visible.length + " of " + all.length + " examinations" :
         !pending.size && records.size === 3 ? "No radiology examinations were found for this patient." : "";
       for (const c of visible) {
@@ -1293,7 +1303,7 @@
       lifetime.abort();
       field("timeline").replaceChildren();
       clearCode();
-      readings.length = 0;
+      readings.length = trends.length = 0;
       field("summary").replaceChildren();
       closeImages();
       closeReport();
@@ -1304,6 +1314,16 @@
     }
     window.addEventListener("pagehide",clearRecord);
     window.addEventListener("pageshow",event => { if (event.persisted) location.reload(); });
+
+    // Show Patient demographics from the SMART read or decrypted copy, with missing-field fallbacks.
+    function displayIdentity(patient) {
+      field("name").textContent = patientName(patient);
+      field("gender").textContent = patient.gender || missing;
+      field("birth").dataset.date = patient.birthDate || "";
+      field("birth").textContent = dateLabel(patient.birthDate);
+      field("age").textContent = age(patient.birthDate);
+      field("avatar").textContent = patientName(patient).split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase();
+    }
 
     // Finish SMART sign-in, read the selected Patient and show identity before results.
     async function start() {
@@ -1316,12 +1336,7 @@
         if (!client.patient.id) throw new Error("Missing patient");
         const patient = await client.patient.read();
         if (patient.resourceType !== "Patient" || patient.id !== client.patient.id || lifetime.signal.aborted) throw new Error();
-        field("name").textContent = patientName(patient);
-        field("gender").textContent = patient.gender || missing;
-        field("birth").dataset.date = patient.birthDate || "";
-        field("birth").textContent = dateLabel(patient.birthDate);
-        field("age").textContent = age(patient.birthDate);
-        field("avatar").textContent = patientName(patient).split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase();
+        displayIdentity(patient);
         field("dashboard").hidden = false;
         field("identity").hidden = false;
         markSection();
@@ -1366,7 +1381,7 @@
       location.replace("./");
     });
     // Each row contributes only its visible label, value and date. Never serialize client state.
-    const readings = [];
+    const readings = [], trends = [];
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
 
@@ -1428,7 +1443,8 @@
       content.unshift({attachment:{contentType:"text/plain",data:btoa(encodeURIComponent(description)
         .replace(/%([0-9a-f]{2})/gi,(_,hex) => String.fromCharCode(parseInt(hex,16))))}});
       return {fullUrl:"urn:uuid:" + crypto.randomUUID(),resource:{resourceType:"DocumentReference",
-        status:"current",subject:{reference:subject},type:{text:c.title},description,content}};
+        status:"current",subject:{reference:subject},type:{text:c.title},description,content,
+        category:c.codes.map(text => ({text})),context:{period:{start:c.date}}}};
     }
 
     // A shared record can open only embedded bytes. Never follow references from a scanned code.
@@ -1436,10 +1452,11 @@
       const box = add(area,"article");
       const title = label(doc.type) || "Examination";
       add(box,"h3",title);
-      add(box,"p",doc.description).style.whiteSpace = "pre-wrap";
+      const description = add(box,"p",doc.description);
+      description.style.whiteSpace = "pre-wrap";
       const series = new Map();
       const documents = [];
-      for (const {attachment:a} of doc.content.slice(1)) {
+      for (const {attachment:a} of doc.content) {
         if (!a?.data || typeof a.data !== "string") continue;
         const file = {data:a.data,contentType:mime(a),title:a.title};
         if (["image/jpeg","image/png"].includes(file.contentType)) {
@@ -1449,45 +1466,64 @@
         } else if (["application/pdf","text/plain"].includes(file.contentType)) documents.push(file);
       }
       const buttons = add(box,"div","","actions");
+      if (series.size) box.insertBefore(buttons,description);
       if (documents.length) action(buttons,"View report",() => openReport({title,
         reports:[{description:title,presentedForm:documents}]}));
-      if (series.size) action(buttons,"View images",() => openImages(title,[...series.values()]));
+      if (series.size) action(buttons,doc.type?.text === "Abdominal CT · 16 axial images" ? "View 16 CT slices" : "View images",() => openImages(title,[...series.values()]));
     }
 
-    // Require fresh consent whenever Avery switches between the two separate shares.
+    // Require fresh consent whenever Avery switches between sharing options.
     function updateChoice() {
       clearCode();
+      if (field("scope-choice").value === "complete") {
+        field("share-description").textContent = "One QR code includes Avery’s fictional profile, latest results, measurement history, reports, PDF, calibration images and 16 de-identified human CT teaching images from TCIA. The scans do not depict Avery. Keep the source credit with the images.";
+        field("consent").parentElement.lastChild.textContent = " I agree to upload Avery’s encrypted demo record including all 16 de-identified CT images to the public api.vaxx.link service.";
+        return;
+      }
       const ct = field("scope-choice").value === "ct";
       field("share-description").textContent = ct ?
         "Share only the 16 verified de-identified CT images with their educational demo label and TCIA license. No Avery identity or results are included." :
-        "Share Avery’s synthetic identity, recent readings, calibration images and reports. The TCIA teaching series is excluded.";
+        "Share Avery’s synthetic identity, recent readings, measurement history, calibration images and reports. The TCIA teaching series is excluded.";
       field("consent").parentElement.lastChild.textContent = ct ?
         " I agree to upload the encrypted de-identified CT demonstration to the public api.vaxx.link service." :
         " I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.";
     }
     field("scope-choice").onchange = updateChoice;
 
-    // The licensed series always uses the restricted, digest-verified CT-only format.
-    function sharingCT() {
-      return patientId === ctPatient || (patientId === "5220769" && field("scope-choice").value === "ct");
+    // Only Avery can combine her synthetic summary and the verified teaching series.
+    function combinedShare() {
+      return patientId === "5220769" && field("scope-choice").value === "complete";
     }
 
-    // Create a small R4 collection from the displayed identity and results only.
+    // Both CT modes verify the exact licensed files before upload.
+    function sharingCT() {
+      return combinedShare() || patientId === ctPatient || (patientId === "5220769" && field("scope-choice").value === "ct");
+    }
+
+    // Collect the displayed patient, readings, trends and exams after all SMART searches succeed.
     async function snapshot() {
       if (!canShare() || pending.size || records.size !== 3) throw new Error();
       const subject = "urn:uuid:" + crypto.randomUUID();
-      if (sharingCT()) return ctSnapshot(subject);
+      if (sharingCT() && !combinedShare()) {
+        return {resourceType:"Bundle",type:"collection",timestamp:new Date().toISOString(),
+          entry:[{fullUrl:subject,resource:{resourceType:"Patient",name:[{text:"Demo AfyaCT-75a9906e"}]}},
+            await ctDocument(subject)]};
+      }
       const patient = { resourceType:"Patient", name:[{text:field("name").textContent}] };
       const gender = field("gender").textContent;
       if (gender !== missing) patient.gender = gender;
       if (field("birth").dataset.date) patient.birthDate = field("birth").dataset.date;
       const documents = [];
+      if (combinedShare()) documents.push(await ctDocument(subject));
       for (const card of exams()) if (!teachingExam(card)) documents.push(await examDocument(card,subject));
       return {resourceType:"Bundle",type:"collection",timestamp:new Date().toISOString(),
         entry:[{fullUrl:subject,resource:patient}, ...readings.map(r => ({
           fullUrl:"urn:uuid:" + crypto.randomUUID(),
           resource:{resourceType:"Observation",status:"unknown",subject:{reference:subject},
             code:{text:r.label},valueString:r.value,effectiveDateTime:r.date || undefined}
+        })),...trends.map(point => ({
+          fullUrl:"urn:uuid:" + crypto.randomUUID(),
+          resource:{resourceType:"Observation",status:"unknown",subject:{reference:subject},...point}
         })),...documents]};
     }
 
@@ -1495,8 +1531,9 @@
     async function encryptSummary(key) {
       const meta = {alg:"dir",enc:"A256GCM",cty:"application/fhir+json"};
       let payload = encoder.encode(JSON.stringify(await snapshot()));
-      // Compress only the fixed CT collection. This preserves all JPEG bytes.
-      if (sharingCT()) {
+      // Compress large snapshots and the CT series. This preserves all JPEG bytes.
+      if (sharingCT() || (payload.byteLength > 500000 && typeof CompressionStream !== "undefined")) {
+        if (payload.byteLength > 2000000) throw new Error("Snapshot too large");
         meta.zip = "DEF";
         const stream = new Blob([payload]).stream().pipeThrough(new CompressionStream("deflate-raw"));
         payload = await new Response(stream).arrayBuffer();
@@ -1549,25 +1586,48 @@
       const patient = first.resource;
       if (bundle.type !== "collection" || bundle.resourceType !== "Bundle" ||
           patient.resourceType !== "Patient" || !first.fullUrl) throw new Error();
-      const area = field("summary");
-      add(area,"h3",patientName(patient));
-      if (patient.gender || patient.birthDate) add(area,"p",unique([patient.gender,
-        patient.birthDate && dateLabel(patient.birthDate),patient.birthDate && "Age " + age(patient.birthDate)]));
-      add(area,"p","Shared on " + dateLabel(bundle.timestamp));
-      add(area,"h3","Recent results");
-      const list = add(area,"ul");
-      for (const {resource:r} of rows) {
-        if (r.resourceType !== "Observation" || r.subject?.reference !== first.fullUrl) continue;
-        const li = add(list,"li",label(r.code));
-        const value = add(li,"strong",r.valueString || missing);
-        if (r.effectiveDateTime) add(value,"time",dateLabel(r.effectiveDateTime));
+      const entries = rows.map(e => e.resource).filter(r => r.subject?.reference === first.fullUrl);
+      displayIdentity(patient);
+      field("identity").querySelector(".eyebrow").textContent = "Shared health record";
+      add(field("summary"),"p","Shared on " + dateLabel(bundle.timestamp));
+      const measurements = entries.filter(r => r.resourceType === "Observation");
+      for (const r of measurements) {
+        if (typeof r.valueString === "string") row(label(r.code),{value:r.valueString},r);
       }
-      if (!list.childElementCount) add(area,"p","No measurements were included.");
-      add(area,"h3","Radiology & Imaging");
-      const docs = rows.map(e => e.resource).filter(r => r.resourceType === "DocumentReference" &&
-        r.subject?.reference === first.fullUrl);
-      if (!docs.length) add(area,"p","No radiology examinations were included.");
-      for (const doc of docs) displayExam(area,doc);
+      showHistory(measurements.filter(r => r.valueQuantity).sort((a,b) => measuredAt(b)-measuredAt(a)));
+      field("message").classList.add("done");
+      field("message").textContent = field("rows").childElementCount ? "" : "No measurements were included.";
+      const exams = entries.filter(r => r.resourceType === "DocumentReference").map(doc => {
+        const codes = (doc.category || []).map(item => String(item.text || ""));
+        return {doc,title:label(doc.type) || "Examination",date:doc.context?.period?.start,
+          codes,modality:unique(codes.map(code => modalities[code] || code))};
+      });
+      // Redraw only embedded documents when recipients change filters. No SMART access is needed.
+      function showSharedExams() {
+        const visible = filterExams(exams);
+        field("cards").replaceChildren();
+        field("count").textContent = exams.length ? visible.length + " of " + exams.length + " examinations" :
+          "No radiology examinations were included.";
+        for (const exam of visible) displayExam(field("cards"),exam.doc);
+      }
+      for (const id of ["search","order","modality"]) field(id).oninput = showSharedExams;
+      showSharedExams();
+      for (const exam of filterExams(exams)) {
+        const item = add(field("timeline"),"article");
+        add(item,"h3",exam.title);
+        if (exam.date) add(item,"p",dateLabel(exam.date));
+        action(item,"View details",() => {
+          field("search").value = field("modality").value = "";
+          showSharedExams();
+          const card = field("cards").children[filterExams(exams).indexOf(exam)];
+          card.tabIndex = -1;
+          card.focus();
+        });
+      }
+      if (!exams.length) add(field("timeline"),"p","No reports were included.");
+      field("dashboard").before(field("snapshot"));
+      for (const id of ["dashboard","identity","results","radiology"]) field(id).hidden = false;
+      markSection();
     }
 
     // Draw a QR locally. The link is never submitted to an external QR generator.
@@ -1631,7 +1691,7 @@
 
     // Verify the ordered JPEGs and license together before any host request.
     // Only these approved bytes and fixed demo labels can leave this record.
-    async function ctSnapshot(subject) {
+    async function ctDocument(subject) {
       const report = records.get("DiagnosticReport").find(r => mine(r) &&
         r.presentedForm?.length === 17 && r.presentedForm[0].title === "CT-081");
       const data = report?.presentedForm.map(a => a.data?.replace(/\s/g,""));
@@ -1642,13 +1702,16 @@
       const credit = decoder.decode(decode(sourceData));
       const document = {
         resourceType:"DocumentReference",status:"current",subject:{reference:subject},
-        type:{text:"Abdominal CT · 16 axial images"},description:credit,
+        category:[{text:"CT"}],
+        type:{text:"Abdominal CT · 16 axial images"},description:"Educational CT images. These scans do not depict the fictional patient.\n\n" + credit,
         content:[{attachment:{contentType:"text/plain",data:sourceData}},
           ...data.map(bytes => ({attachment:{contentType:"image/jpeg",title:"Abdominal CT",data:bytes}}))]
       };
-      return {resourceType:"Bundle",type:"collection",timestamp:new Date().toISOString(),
-        entry:[{fullUrl:subject,resource:{resourceType:"Patient",name:[{text:"Demo AfyaCT-75a9906e"}]}},
-          {fullUrl:"urn:uuid:"+crypto.randomUUID(),resource:document}]};
+      if (combinedShare()) {
+        document.context = {period:{start:examDate(report)}};
+        document.description = [report.status,report.conclusion,document.description].filter(Boolean).join("\n");
+      }
+      return {fullUrl:"urn:uuid:"+crypto.randomUUID(),resource:document};
     }
 
     // Isolate host requests from SMART authorization, cookies and the page URL.
@@ -1675,6 +1738,10 @@
         const bytes = crypto.getRandomValues(new Uint8Array(32));
         const key = await crypto.subtle.importKey("raw",bytes,"AES-GCM",false,["encrypt"]);
         const token = await encryptSummary(key);
+        if (token.length > 1000000) {
+          field("share-status").textContent = "This record exceeds the sharing service’s size limit. Nothing was uploaded.";
+          return;
+        }
         const {id,managementToken} = await (await transfer(manifestBase,"{}")).json();
         if (!/^[A-Za-z0-9_-]+$/.test(id || "") || !managementToken) throw new Error();
         const url = manifestBase + "/" + id;
@@ -1682,7 +1749,7 @@
           Authorization:"Bearer " + managementToken});
         lifetime.signal.throwIfAborted();
         showCode(new URL("./",location.href).href + "#shlink:/" +
-          pack({url,key:encode(bytes),label:sharingCT() ? "TCIA CT demonstration" : "Patient summary"}));
+          pack({url,key:encode(bytes),label:combinedShare() ? "Demo summary with CT images" : sharingCT() ? "TCIA CT demonstration" : "Patient summary"}));
       } catch {
         field("share-status").textContent = sharingCT() ? "Could not verify or share the 16 original CT images and credit. Wait for loading to finish and try again." : "Could not share the full record. Check that all sections and files are available, then retry.";
       } finally {
@@ -1695,7 +1762,7 @@
     // Open only this host's manifests. The fragment key stays in this browser.
     async function receiveLink(fragment) {
       history.replaceState(null,"",location.pathname);
-      document.title = "Shared patient summary | AfyaLink";
+      document.title = "Shared health record | AfyaLink";
       field("snapshot").hidden = false;
       field("status").textContent = "Opening shared summary…";
       try {
