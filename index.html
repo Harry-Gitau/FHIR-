@@ -805,6 +805,13 @@
         i.system === key.system && i.value === key.value);
     }
 
+    // Keep Avery’s original sandbox calibration report and PDF, but omit its test patterns
+    // from the dashboard and new shares. Match only the known study or report during loading.
+    function calibrationOnly(card) {
+      return patientId === "5220769" && (card.study?.id === "5220774" ||
+        card.reports.some(r => r.resourceType === "DiagnosticReport" && r.id === "5220776"));
+    }
+
     // Keep the licensed study distinct from the synthetic calibration series.
     function teachingExam(card) {
       return [card.study,...card.reports].some(r => r?.meta?.tag?.some(t =>
@@ -901,13 +908,13 @@
         add(card,"p",unique([c.date && dateLabel(c.date),c.modality,c.body]));
         if (c.facility) add(card,"p",c.facility);
         const study = c.study;
-        if (study) add(card,"p",unique([
+        if (study && !calibrationOnly(c)) add(card,"p",unique([
           study.numberOfInstances != null && study.numberOfInstances + " images",
           study.numberOfSeries != null && study.numberOfSeries + " series"]));
         const buttons = add(card,"div","","actions");
         if (c.reports.length) action(buttons,"View report",() => openReport(c),"primary");
         else if (!pending.size) add(card,"p","A radiology report is not available for this examination.");
-        prepareImages(c,card,buttons);
+        if (!calibrationOnly(c)) prepareImages(c,card,buttons);
       }
     }
 
@@ -1106,6 +1113,7 @@
     // Collect available series without loading pixels. Skip unsupported raw DICOM.
     // Referenced Media is patient-checked and WADO URLs require all three verified UIDs.
     async function imageSources(c) {
+      if (calibrationOnly(c)) return {groups:[],viewers:new Set()};
       const groups = [];
       const images = c.reports.flatMap(files).filter(a => /^image\/(png|jpeg)$/.test(mime(a)) && usable(a));
 
@@ -1403,8 +1411,8 @@
       const c = {...card,...describe(card)};
       const study = c.study;
       const lines = [unique([dateLabel(c.date),c.modality,c.body,c.facility]),study?.status];
-      if (study?.numberOfInstances != null) lines.push(study.numberOfInstances + " images");
-      if (study?.numberOfSeries != null) lines.push(study.numberOfSeries + " series");
+      if (!calibrationOnly(c) && study?.numberOfInstances != null) lines.push(study.numberOfInstances + " images");
+      if (!calibrationOnly(c) && study?.numberOfSeries != null) lines.push(study.numberOfSeries + " series");
       const content = [];
       for (const r of c.reports) {
         for (const [name,value] of reportFields(c,r)) {
@@ -1460,14 +1468,14 @@
     function updateChoice() {
       clearCode();
       if (field("scope-choice").value === "complete") {
-        field("share-description").textContent = "One QR code includes Avery’s fictional profile, latest results, measurement history, reports, PDF, calibration images and 16 de-identified human CT teaching images from TCIA. The scans do not depict Avery. Keep the source credit with the images.";
+        field("share-description").textContent = "One QR code includes Avery’s fictional profile, latest results, measurement history, reports, PDF and 16 de-identified human CT teaching images from TCIA. The scans do not depict Avery. Keep the source credit with the images.";
         field("consent").parentElement.lastChild.textContent = " I agree to upload Avery’s encrypted demo record including all 16 de-identified CT images to the public api.vaxx.link service.";
         return;
       }
       const ct = field("scope-choice").value === "ct";
       field("share-description").textContent = ct ?
         "Share only the 16 verified de-identified CT images with their educational demo label and TCIA license. No Avery identity or results are included." :
-        "Share Avery’s synthetic identity, recent readings, measurement history, calibration images and reports. The TCIA teaching series is excluded.";
+        "Share Avery’s synthetic identity, recent readings, measurement history and reports. The TCIA teaching series is excluded.";
       field("consent").parentElement.lastChild.textContent = ct ?
         " I agree to upload the encrypted de-identified CT demonstration to the public api.vaxx.link service." :
         " I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.";
