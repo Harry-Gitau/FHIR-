@@ -121,8 +121,6 @@ On return to [index.html](index.html), `FHIR.oauth2.ready()` completes the autho
 | Scope | Purpose |
 | --- | --- |
 | `launch/patient` | Request a selected patient during standalone launch |
-| `openid` | Request OpenID Connect identity |
-| `fhirUser` | Request the signed-in user's FHIR identity |
 | `patient/Patient.read` | Name, birth date and gender |
 | `patient/Observation.read` | Recent measurements and explicitly linked report results |
 | `patient/DiagnosticReport.read` | Radiology reports and study references |
@@ -130,12 +128,8 @@ On return to [index.html](index.html), `FHIR.oauth2.ready()` completes the autho
 | `patient/DocumentReference.read` | Radiology documents and attachment references |
 | `patient/Binary.read` | Original authorized files referenced by those records |
 | `patient/Media.read` | Patient images linked from DiagnosticReport.media |
-| `patient/AllergyIntolerance.read` | Legacy allergy permission, unused |
-| `patient/Condition.read` | Legacy problem permission, unused |
-| `patient/MedicationRequest.read` | Legacy prescription permission, unused |
-| `patient/Immunization.read` | Legacy immunization permission, unused |
 
-The last four scopes remain for compatibility with the previous launch configuration. Review them before deployment. Scope grants depend on the authorization server. Other servers may restrict Binary and Endpoint separately. An Endpoint describes a service and is usually outside the patient compartment. The app requests no broad user or system permissions. A provider may need to authorize read access to specific Endpoint records or supply contained endpoints.
+The sandbox consent screen may display “Read all data about the selected patient.” AfyaLink requests only the scopes listed above. It uses the patient context and Patient resource for demographics and requests no wildcard or OpenID profile scopes. Scope grants depend on the authorization server. Other servers may restrict Binary and Endpoint separately. An Endpoint describes a service and is usually outside the patient compartment. The app requests no broad user or system permissions. A provider may need to authorize read access to specific Endpoint records or supply contained endpoints.
 
 **Sign out** cancels pending work, releases object URLs, removes displayed data and clears this origin's session storage in the tab. It does not revoke server tokens, sign out of the provider, close independently opened tabs or remove downloaded files. Use an isolated origin when evaluating session storage behavior.
 
