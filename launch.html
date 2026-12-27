@@ -28,11 +28,21 @@
     // because the launch type is patient-standalone (the 3 below).
     // A different iss on the query string wins, so the SMART Launcher can
     // still start this same page.
-    // The standard picker only lists ten names. Filter the default login to the synthetic demo.
-    // The actual patient context still comes from SMART after authorization.
-    const browse = new URLSearchParams(location.search).get("picker") === "all";
+    // Limit the sandbox login list to ten demo records. SMART supplies the selected patient.
+    const demoPatients = [
+      "5220769",
+      "a9dd69c1-b94a-4434-8239-48d264b39746",
+      "7d3aec4c-0f8f-4bde-b6c2-37fdb2c537d8",
+      "0d1c4ee3-084d-4818-9689-783e94162748",
+      "2094b6fa-01b6-4d0c-bef4-38931181732e",
+      "a196b317-2719-4739-b449-4ac5ec4fce62",
+      "dc877b20-081d-4109-9e97-99f0fdc58287",
+      "dba34946-91c6-464b-b8eb-c02f01e23c4f",
+      "d16c167f-1b87-ef6b-b3a0-d0c591c19404",
+      "e89af71d-4aa4-2237-e71d-6fa8e4b5af09"
+    ];
     var launchOptions = [
-      3, browse ? "" : "5220769", "", "AUTO",
+      3, demoPatients.join(","), "", "AUTO",
       0, 0, 0,
       "", "", "", "", "", "", "",
       0, 1, ""
