@@ -69,7 +69,7 @@
   <main>
     <header>
       <h1>My record</h1>
-      <a class="action" id="switch-demo" hidden href="./launch.html?picker=avery">Switch to Avery</a>
+      <a class="action" id="switch-demo" hidden href="./launch.html?iss=https%3A%2F%2Flaunch.smarthealthit.org%2Fv%2Fr4%2Fsim%2FWzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd%2Ffhir">Switch to Avery</a>
       <button id="sign-out" hidden>Sign out</button>
     </header>
     <p id="status" role="status">Loading your record…</p>
@@ -77,12 +77,15 @@
     <section id="signed-out" hidden>
       <h2>Explore a sample patient record</h2>
       <p>Sign in with the synthetic patient <strong>Avery QRDemo-E936D462</strong> to see recent results, a radiology report, test images and QR sharing.</p>
-      <p>In the SMART sandbox, open the Patient dropdown and select Avery QRDemo-E936D462, choose <strong>Login</strong>, then <strong>Approve</strong>.</p>
+      <p>Use the button below to open Avery’s own sign-in page. Check that the Patient field shows Avery, then choose <strong>Login</strong>, then <strong>Approve</strong>.</p>
       <div class="actions">
-        <a class="action primary" id="demo-login" href="./launch.html?picker=avery">Sign in with Avery</a>
-        <a class="action" href="./launch.html?picker=all">Browse the standard sandbox list</a>
+        <a class="action primary" id="demo-login" href="./launch.html?iss=https%3A%2F%2Flaunch.smarthealthit.org%2Fv%2Fr4%2Fsim%2FWzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd%2Ffhir">Sign in with Avery</a>
       </div>
-      <br>
+      <details style="margin:1.25rem 0">
+        <summary style="cursor:pointer">Other sandbox patients</summary>
+        <p>The standard list shows ten other patients. Use “Sign in with Avery” above for the radiology demo.</p>
+        <a href="./launch.html?picker=all">Browse other patients</a>
+      </details>
       <a href="./health.html">Health check</a>
     </section>
     <section id="identity" aria-label="Patient information" hidden>
