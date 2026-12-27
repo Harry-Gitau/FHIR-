@@ -5,13 +5,13 @@
 **[Open AfyaLink](https://harry-gitau.github.io/FHIR-/)** · [Health check](https://harry-gitau.github.io/FHIR-/health.html) · [Sharing and privacy](#sharing-and-privacy) · [Run locally](#run-locally)
 
 > [!IMPORTANT]
-> Avery is fictional. Her record includes synthetic test patterns and a separate teaching study using licensed, de-identified human images from TCIA. The images do not depict Avery. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
+> Avery is fictional. Her record includes a calibration report and a separate teaching study using licensed, de-identified human images from TCIA. The images do not depict Avery. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
 
 ## Try the demo as Avery
 
 1. Open **[AfyaLink](https://harry-gitau.github.io/FHIR-/)** and choose **Sign in to AfyaLink**. If another record is already open, choose **Switch patient**.
 2. In the SMART Health IT sandbox, select **Avery QRDemo-E936D462** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
-3. Open **Imaging** and choose **View images** on Avery’s abdominal CT card. For the original two test patterns and the PDF, open the calibration study under **Imaging**.
+3. Open **Imaging** and choose **View images** on Avery’s abdominal CT card. The calibration card retains the report and PDF. The two synthetic test patterns are excluded from the dashboard and new shares.
 4. To test sharing, read the [privacy notes](#sharing-and-privacy) before creating a link. Choose **Sign out** when finished.
 
 **One login for all patients.** The Patient dropdown includes Avery, the CT demo and eight other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
@@ -20,7 +20,7 @@
 
 Select **Avery QRDemo-E936D462** and choose **Imaging → Abdominal CT - 16 slices (TCIA teaching series) → View images**. Use Next image or the arrow keys. The source credit is in View report. The original standalone CT demo is also available.
 
-Under **Share**, each sandbox patient can create one QR for their own read-only dashboard. For Avery, leave **Avery’s record + 16 CT images** selected to include the teaching series alongside her results, calibration images, reports and PDF. You can also choose the synthetic record alone or the CT series alone. Changing the selection resets consent. The CT-only option uses the educational demo label and excludes Avery’s identity and measurements.
+Under **Share**, each sandbox patient can create one QR for their own read-only dashboard. For Avery, leave **Avery’s record + 16 CT images** selected to include the teaching series alongside her results, reports and PDF. You can also choose the synthetic record alone or the CT series alone. Changing the selection resets consent. The CT-only option uses the educational demo label and excludes Avery’s identity and measurements.
 
 For the teaching series, AfyaLink verifies all 16 ordered JPEGs and the license file against the approved SHA-256 digest before uploading. The separate imaging demo shares just its demo name, study and credit with the images. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
 
@@ -35,7 +35,7 @@ Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From 
 | Blood pressure | 118/76 mmHg |
 | HDL | 58 mg/dL |
 | LDL | 102 mg/dL |
-| Imaging | 16 abdominal CT teaching slices and a calibration phantom with two synthetic PNG test images |
+| Imaging | 16 abdominal CT teaching slices and a report-only calibration card |
 | Reports | A demonstration conclusion, original text and a PDF |
 
 These are reference values from the public sandbox. The data can change or disappear. The portal reads the record on sign-in and does not substitute sample results when a search is empty.
@@ -157,7 +157,7 @@ Cards use the most recent measurement time, falling back to the publication time
 
 ## Connecting images
 
-Avery’s embedded test images work without these optional provider settings. No clinical PACS is configured on the published site.
+Avery’s embedded CT slices work without these optional provider settings. No clinical PACS is configured on the published site.
 
 <details>
 <summary>Configure external attachments, viewer links and DICOMweb</summary>
@@ -207,7 +207,7 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 
 ## Verification and limits
 
-The published Avery walkthrough was checked in Chromium for sign-in, four result cards, two synthetic images, a report PDF and the sharing panel. A separate synthetic test exercised QR creation, scanning, decryption and viewing a report and image with the live demo host. Layout checks covered widths of 320, 375, 768 and 1280 pixels.
+The published Avery walkthrough was checked in Chromium for sign-in, four result cards, the CT viewer, a report PDF and the sharing panel. A separate synthetic test exercised QR creation, scanning, decryption and viewing a report and image with the live demo host. Layout checks covered widths of 320, 375, 768 and 1280 pixels.
 
 Simulated responses covered pagination, mismatched patient references, missing fields, empty searches, authorization errors and rendered WADO-RS images. Live clinical PACS integration, large-file hosting limits, retention guarantees and a formal accessibility audit remain unverified.
 
