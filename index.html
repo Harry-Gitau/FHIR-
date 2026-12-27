@@ -59,6 +59,10 @@
       #report[open] { position:static; width:100%; max-height:none; overflow:visible; box-shadow:none }
       dialog::backdrop { background:transparent }
     }
+    #share input[type=checkbox] { display:inline-block; width:1.3rem; min-height:0; height:1.3rem; vertical-align:middle }
+    #qr { display:block; width:min(100%,24rem); margin:auto; image-rendering:pixelated }
+    #share label { cursor:pointer }
+    @media print { #share { display:none } }
   </style>
 </head>
 <body>
@@ -97,6 +101,29 @@
       <div id="progress" role="status"></div>
       <p id="count" role="status"></p>
       <div id="cards"></div>
+    </section>
+    <section id="share" hidden aria-labelledby="share-heading">
+      <h2 id="share-heading">Share a SMART Health Link</h2>
+      <p>Share a snapshot of your name, gender, birth date and recent results. Radiology reports and images stay private.</p>
+      <p>Anyone with the link or QR code can read and save this summary without signing in. Signing out or hiding the code won’t revoke it. There is no guaranteed expiration.</p>
+      <label><input type="checkbox" id="consent"> I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.</label>
+      <div class="actions"><button id="create" class="primary" disabled>Create QR code</button></div>
+      <p role="status" id="share-status"></p>
+      <div id="output" hidden>
+        <img id="qr" alt="Scan to open the shared patient summary">
+        <label>Private link<input id="link" readonly></label>
+        <div class="actions">
+          <button id="copy">Copy link</button>
+          <a class="action" id="save" download="smart-health-link.gif">Save QR code</a>
+          <button id="hide">Hide and clear</button>
+        </div>
+      </div>
+    </section>
+    <section id="snapshot" hidden>
+      <h2>Shared patient summary</h2>
+      <p>Unverified sandbox snapshot. For demonstration only.</p>
+      <div id="summary"></div>
+      <a href="./">Return to the app</a>
     </section>
   </main>
   <dialog id="report" aria-labelledby="title">
@@ -189,6 +216,7 @@
       number.textContent = reading ? [reading.value, reading.unit].join(" ").trim() : missing;
       result.append(number);
       const date = timestamp(item);
+      if (reading) readings.push({ label, value:number.textContent, date });
       if (date) {
         const time = document.createElement("time");
         time.dateTime = date;
@@ -228,6 +256,7 @@
       const items = resources.filter(item =>
         item.status !== "cancelled" && codes.some(code => hasCode(item,code))
       ).sort((a,b) => measuredAt(b)-measuredAt(a));
+      readings.length = 0;
       field("rows").replaceChildren();
       field("message").textContent = items.length ? "" :
         "This sandbox patient has no matching observations.";
@@ -856,6 +885,9 @@
     // Cancel reads, remove visible information and prevent restoring an old record from history.
     function clearRecord() {
       lifetime.abort();
+      clearCode();
+      readings.length = 0;
+      field("summary").replaceChildren();
       closeImages();
       closeReport();
       records.clear();
@@ -879,6 +911,7 @@
         if (patient.resourceType !== "Patient" || patient.id !== client.patient.id || lifetime.signal.aborted) throw new Error();
         field("name").textContent = patientName(patient);
         field("gender").textContent = patient.gender || missing;
+        field("birth").dataset.date = patient.birthDate || "";
         field("birth").textContent = dateLabel(patient.birthDate);
         field("age").textContent = age(patient.birthDate);
         field("identity").hidden = false;
@@ -895,6 +928,15 @@
       startRadiology(client);
       try {
         await results(client);
+        if (sharingEnabled && smart?.state.serverUrl === sandbox && !lifetime.signal.aborted) {
+          const library = document.createElement("script");
+          library.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
+          library.integrity = "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";
+          library.crossOrigin = "anonymous";
+          library.onload = () => { field("share").hidden = false; };
+          library.onerror = () => { field("error").textContent = "QR sharing is unavailable. Reload to try again."; };
+          document.head.append(library);
+        }
       } catch (error) {
         if (!lifetime.signal.aborted) recovery(field("message"),error,() => location.reload(),"We couldn't load your recent results. Please try again later.");
       }
@@ -906,7 +948,191 @@
       sessionStorage.clear();
       location.replace("./");
     });
-    start();
+    // Each row contributes only its visible label, value and date. Never serialize client state.
+    const readings = [];
+    const encoder = new TextEncoder();
+    const decoder = new TextDecoder();
+
+    // Encode short JSON values and encrypted bytes for SMART Health Links.
+    function encode(bytes) {
+      return btoa(Array.from(bytes,b => String.fromCharCode(b)).join(""))
+        .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+    }
+
+    // Recover bytes from a base64url field without interpreting it as markup.
+    function decode(value) {
+      return Uint8Array.from(atob(value.replaceAll("-","+").replaceAll("_","/")),c => c.charCodeAt(0));
+    }
+
+    // Serialize the standard link and JWE headers as UTF-8.
+    function pack(value) {
+      return encode(encoder.encode(JSON.stringify(value)));
+    }
+
+    // Create a small R4 collection from the displayed identity and results only.
+    function snapshot() {
+      const subject = "urn:uuid:" + crypto.randomUUID();
+      const patient = { resourceType:"Patient", name:[{text:field("name").textContent}] };
+      const gender = field("gender").textContent;
+      if (gender !== missing) patient.gender = gender;
+      if (field("birth").dataset.date) patient.birthDate = field("birth").dataset.date;
+      return {resourceType:"Bundle",type:"collection",timestamp:new Date().toISOString(),
+        entry:[{fullUrl:subject,resource:patient}, ...readings.map(r => ({
+          fullUrl:"urn:uuid:" + crypto.randomUUID(),
+          resource:{resourceType:"Observation",status:"unknown",subject:{reference:subject},
+            code:{text:r.label},valueString:r.value,effectiveDateTime:r.date || undefined}
+        }))]};
+    }
+
+    // Produce a compact direct-encryption JWE. A fresh key stays in the URL fragment.
+    async function encryptSummary(key) {
+      const header = pack({alg:"dir",enc:"A256GCM",cty:"application/fhir+json"});
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encrypted = new Uint8Array(await crypto.subtle.encrypt(
+        {name:"AES-GCM",iv,additionalData:encoder.encode(header)},key,
+        encoder.encode(JSON.stringify(snapshot()))));
+      return [header,"",encode(iv),encode(encrypted.slice(0,-16)),encode(encrypted.slice(-16))].join(".");
+    }
+
+    // Verify the authenticated file before reading its patient and observation fields.
+    async function decryptSummary(token,secret) {
+      const parts = token.split(".");
+      const [header,wrapped,iv,body,tag] = parts;
+      const meta = JSON.parse(decoder.decode(decode(header)));
+      if (parts.length !== 5 || wrapped || meta.alg !== "dir" || meta.enc !== "A256GCM" ||
+          decode(tag).length !== 16 || decode(iv).length !== 12 || decode(secret).length !== 32) throw new Error();
+      const key = await crypto.subtle.importKey("raw",decode(secret),"AES-GCM",false,["decrypt"]);
+      const plain = await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),
+        additionalData:encoder.encode(header)},key,new Uint8Array([...decode(body),...decode(tag)]));
+      return JSON.parse(decoder.decode(plain));
+    }
+
+    // Display this app's collection as plain text, independently of any signed-in record.
+    function displaySummary(bundle) {
+      const [first,...rows] = bundle.entry;
+      const patient = first.resource;
+      if (bundle.type !== "collection" || bundle.resourceType !== "Bundle" ||
+          patient.resourceType !== "Patient" || !first.fullUrl) throw new Error();
+      const area = field("summary");
+      add(area,"h3",patientName(patient));
+      add(area,"p",unique([patient.gender, dateLabel(patient.birthDate)]));
+      add(area,"p","Shared on " + dateLabel(bundle.timestamp));
+      add(area,"h3","Recent results");
+      const list = add(area,"ul");
+      for (const {resource:r} of rows) {
+        if (r.resourceType !== "Observation" || r.subject?.reference !== first.fullUrl) continue;
+        const li = add(list,"li",label(r.code));
+        const value = add(li,"strong",r.valueString || missing);
+        if (r.effectiveDateTime) add(value,"time",dateLabel(r.effectiveDateTime));
+      }
+      if (!list.childElementCount) add(area,"p","No measurements were included.");
+    }
+
+    // Draw a QR locally. The link is never submitted to an external QR generator.
+    function showCode(link) {
+      const qr = qrcode(0,"M");
+      qr.addData(link);
+      qr.make();
+      field("qr").src = qr.createDataURL(8,32);
+      field("save").href = field("qr").src;
+      field("link").value = link;
+      field("output").hidden = false;
+      field("share-status").textContent = "Scan with a phone camera or copy the private link.";
+    }
+
+    // Remove the local copy. Already shared links can still be opened.
+    function clearCode() {
+      field("output").hidden = true;
+      field("link").value = "";
+      field("qr").removeAttribute("src");
+      field("save").removeAttribute("href");
+      field("share-status").textContent = "";
+      field("consent").checked = false;
+      field("create").disabled = true;
+    }
+
+    // Copy only on explicit request, with a manual fallback when the clipboard is blocked.
+    field("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(field("link").value);
+        field("share-status").textContent = "Link copied.";
+      } catch {
+        field("link").select();
+        field("share-status").textContent = "Copy the selected link manually.";
+      }
+    };
+    field("hide").onclick = clearCode;
+    field("consent").onchange = () => { field("create").disabled = !field("consent").checked; };
+
+    // This demo adapter is disabled until the site owner approves the host.
+    const sharingEnabled = false;
+    const manifestBase = "https://api.vaxx.link/api/shl";
+    const sandbox = "$(cat /tmp/iss)";
+
+    // Isolate host requests from SMART authorization, cookies and the page URL.
+    async function transfer(url,body,headers = {"Content-Type":"application/json"}) {
+      const response = await fetch(url,{method:body ? "POST" : "GET",headers,body,
+        signal:lifetime.signal,cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"});
+      if (!response.ok) throw new Error();
+      return response;
+    }
+
+    // Create a new encrypted share only after a sandbox patient explicitly opts in.
+    async function createLink() {
+      if (!sharingEnabled || smart?.state.serverUrl !== sandbox || !field("consent").checked ||
+          !smart.state.tokenResponse?.access_token || !field("output").hidden) return;
+      field("create").disabled = field("consent").disabled = true;
+      field("share-status").textContent = "Encrypting the summary…";
+      try {
+        const bytes = crypto.getRandomValues(new Uint8Array(32));
+        const key = await crypto.subtle.importKey("raw",bytes,"AES-GCM",false,["encrypt"]);
+        const token = await encryptSummary(key);
+        const {id,managementToken} = await (await transfer(manifestBase,"{}")).json();
+        if (!/^[A-Za-z0-9_-]+$/.test(id || "") || !managementToken) throw new Error();
+        const url = manifestBase + "/" + id;
+        await transfer(url + "/file",token,{"Content-Type":"application/fhir+json",
+          Authorization:"Bearer " + managementToken});
+        lifetime.signal.throwIfAborted();
+        showCode(new URL("./",location.href).href + "#shlink:/" +
+          pack({url,key:encode(bytes),label:"Patient summary"}));
+      } catch {
+        field("share-status").textContent = "Could not create the link. Please try again.";
+      } finally {
+        field("consent").disabled = false;
+        field("consent").checked = false;
+      }
+    }
+
+    // Open only this host's manifests. The fragment key stays in this browser.
+    async function receiveLink(fragment) {
+      history.replaceState(null,"",location.pathname);
+      document.querySelector("h1").textContent = document.title = "Patient summary";
+      field("snapshot").hidden = false;
+      field("status").textContent = "Opening shared summary…";
+      try {
+        const {url,key} = JSON.parse(decoder.decode(decode(fragment)));
+        if (!sharingEnabled || !url.startsWith(manifestBase + "/") ||
+            !/^[A-Za-z0-9_-]+$/.test(url.slice(manifestBase.length+1))) throw new Error();
+        const request = JSON.stringify({recipient:"SMART patient portal viewer",embeddedLengthMax:100000});
+        const manifest = await (await transfer(url,request)).json();
+        const file = manifest.files.find(item => item.contentType === "application/fhir+json");
+        let token = file.embedded;
+        if (!token && file.location && new URL(file.location).origin === new URL(manifestBase).origin) {
+          token = await (await transfer(file.location)).text();
+        }
+        const bundle = await decryptSummary(token,key);
+        lifetime.signal.throwIfAborted();
+        displaySummary(bundle);
+        field("status").textContent = "";
+      } catch {
+        field("summary").replaceChildren();
+        field("status").textContent = "This link is invalid or unavailable. Ask the sender for a new one.";
+      }
+    }
+    field("create").onclick = createLink;
+
+    if (location.hash.startsWith("#shlink:/")) receiveLink(location.hash.slice(9));
+    else start();
   </script>
 </body>
 </html>
