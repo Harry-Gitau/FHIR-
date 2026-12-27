@@ -5,7 +5,7 @@
 **[Open AfyaLink](https://harry-gitau.github.io/FHIR-/)** · [Health check](https://harry-gitau.github.io/FHIR-/health.html) · [Sharing and privacy](#sharing-and-privacy) · [Run locally](#run-locally)
 
 > [!IMPORTANT]
-> Avery uses synthetic test patterns. The separate CT demo contains publicly licensed, de-identified human images. Only synthetic data may be shared by QR. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
+> Avery uses synthetic test patterns. The separate CT demo contains publicly licensed, de-identified human images. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
 
 ## Try the demo as Avery
 
@@ -18,7 +18,9 @@
 
 ### View the 16-slice CT series
 
-Choose **Sign in to AfyaLink** or **Switch patient**. Select **Demo AfyaCT-75a9906e** (sandbox ID `5221077`), then **Login** and **Approve**. Open **Imaging → View images**. Use Next image or the arrow keys. This record has no routine measurements. View report contains attribution, without a clinical interpretation. QR sharing is disabled for this patient.
+Choose **Sign in to AfyaLink** or **Switch patient**. Select **Demo AfyaCT-75a9906e** (sandbox ID `5221077`), then **Login** and **Approve**. Open **Imaging → View images**. Use Next image or the arrow keys. This record has no routine measurements. View report contains attribution, without a clinical interpretation. To demonstrate sharing, choose **Share**, confirm the public upload, then **Create QR code**. Recipients can open **View images** without signing in. Use a current browser that supports raw DEFLATE compression.
+
+Only the 16 original demonstration JPEGs and the license file matching the approved SHA-256 digest are accepted. AfyaLink includes the fixed demo name and study label. It excludes other patient fields, reports and measurements. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
 
 Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From Pancreas-CT, version 2](https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU), The Cancer Imaging Archive, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Case PANCREAS_0051, instances 81–96, rendered as vertically flipped 512 × 512 JPEGs at window center 50 and width 400. These previews are for education only.
 
@@ -60,11 +62,13 @@ Identity loads first. Results, reports, studies and documents load independently
 ## Sharing and privacy
 
 > [!WARNING]
-> **Anyone with the complete link or QR code can read and save the snapshot.** The app does not guarantee expiration or provide a revoke button. **Hide and clear** removes the code from the screen. Signing out does not invalidate existing links. Never share real patient data through this demo.
+> **Anyone with the complete link or QR code can read and save the snapshot.** The app does not guarantee expiration or provide a revoke button. **Hide and clear** removes the code from the screen. Signing out does not invalidate existing links. Do not upload identifiable or private medical records.
 
-1. Wait for all sections to finish loading. Under **Share a SMART Health Link**, confirm that the record is synthetic and that you agree to upload an encrypted copy to the public `api.vaxx.link` demo service.
+1. Wait for all sections to finish loading. Under **Share a SMART Health Link**, confirm the synthetic record or specifically licensed CT excerpt and agree to upload an encrypted copy to the public `api.vaxx.link` demo service.
 2. Choose **Create QR code**, then **Copy link** or **Save QR code**. The QR image is generated in the browser.
 3. Open the complete link in a separate browser or scan the QR with a phone. The read-only viewer displays an unverified snapshot. Later record changes require a new link.
+
+The following table describes synthetic records. The CT demo uses the narrower selection described above.
 
 | Included in the snapshot | Excluded |
 | --- | --- |
@@ -73,7 +77,7 @@ Identity loads first. Results, reports, studies and documents load independently
 | All loaded radiology exams, including those hidden by search or filters | Access to external provider viewers |
 | Available report details, linked results, supported text, PDFs and accessible images | Unsupported files and raw DICOM studies |
 
-Sharing is enabled only for the exact approved sandbox issuers, including the shared picker and the two previous launch URLs for existing sessions. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
+Sharing is enabled only for the exact approved sandbox issuers, including the shared picker. The CT demo also supports its original direct launch URL. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
 
 ---
 
@@ -192,7 +196,7 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 1. Keep the HTML files and `.nojekyll` at the repository root on `main`.
 2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, **main** and **/(root)**. Save and wait for deployment.
 3. Open the [health check](https://harry-gitau.github.io/FHIR-/health.html), then repeat the [Avery walkthrough](#try-the-demo-as-avery) from the site root. For a fork, substitute your own Pages address.
-4. To change the ten demo choices, edit `demoPatients` in `launch.html` and update `ctPickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all ten patients appear and keep the demo tip in sync. Preserve the CT patient exclusion in `canShare()`. Only share approved synthetic records.
+4. To change the ten demo choices, edit `demoPatients` in `launch.html` and update `ctPickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all ten patients appear and keep the demo tip in sync. Preserve the CT-specific issuer and file checks in `canShare()` and `ctSnapshot()`.
 
 ## Troubleshooting
 
