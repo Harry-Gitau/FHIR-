@@ -777,10 +777,6 @@
       if (patientId === "5220769") {
         field("share-choice").hidden = false;
         updateChoice();
-        const bar = add(field("identity"),"div","","actions");
-        const open = action(bar,"Loading CT series…",() => {});
-        open.id = "avery-ct";
-        open.disabled = true;
       }
       if (patientId === ctPatient) {
         field("share-description").textContent = "Share only the 16 de-identified abdominal CT images, demo name, study description and TCIA credit. These are real human images for educational use. Keep the CC BY 3.0 attribution with the images.";
@@ -881,18 +877,6 @@
       list.replaceChildren();
       markSection();
       const all = exams();
-      const shortcut = field("avery-ct");
-      if (shortcut && !pending.size && shortcut.disabled) {
-        const series = all.find(c => teachingExam(c) && c.reports.length);
-        const images = series?.reports.flatMap(files).filter(a => mime(a) === "image/jpeg" && a.data) || [];
-        shortcut.hidden = images.length !== 16;
-        if (!shortcut.hidden) {
-          shortcut.textContent = "View 16 CT slices";
-          shortcut.disabled = false;
-          const card = {...series,...describe(series)};
-          shortcut.onclick = () => openImages(card.title,[{name:"Abdominal CT · Axial slices",images}],card);
-        }
-      }
       // Use the same verified report links as the examination cards, newest first.
       const timeline = field("timeline");
       timeline.replaceChildren();
