@@ -104,7 +104,7 @@
     </section>
     <section id="share" hidden aria-labelledby="share-heading">
       <h2 id="share-heading">Share a SMART Health Link</h2>
-      <p>Share a snapshot of your name, gender, birth date and recent results. Radiology reports and images stay private.</p>
+      <p>Share a snapshot of your identity, recent results and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
       <p>Anyone with the link or QR code can read and save this summary without signing in. Signing out or hiding the code won’t revoke it. There is no guaranteed expiration.</p>
       <label><input type="checkbox" id="consent"> I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.</label>
       <div class="actions"><button id="create" class="primary" disabled>Create QR code</button></div>
@@ -216,7 +216,7 @@
       number.textContent = reading ? [reading.value, reading.unit].join(" ").trim() : missing;
       result.append(number);
       const date = timestamp(item);
-      if (reading) readings.push({ label, value:number.textContent, date });
+      readings.push({ label, value:number.textContent, date });
       if (date) {
         const time = document.createElement("time");
         time.dateTime = date;
@@ -649,18 +649,37 @@
       }
     }
 
+    // Keep the original linked result label and value.
+    function resultText(item,ref) {
+        const q = quantity(item);
+        return unique([label(item.code) || ref.display,
+          item.valueString || label(item.valueCodeableConcept) ||
+          (q && [q.value,q.unit].join(" ")) || missing]);
+    }
+
     // Read linked results only on demand. Keep each Observation's original label and value.
     async function showResult(node,r,ref) {
       node.textContent = "Loading result…";
       try {
         const item = await resolve(r,ref,"Observation");
-        const q = quantity(item);
-        node.textContent = unique([label(item.code) || ref.display,
-          item.valueString || label(item.valueCodeableConcept) ||
-          (q && [q.value,q.unit].join(" ")) || missing]);
+        node.textContent = resultText(item,ref);
       } catch (error) {
         recovery(node,error,() => showResult(node,r,ref),"This result is unavailable.");
       }
+    }
+
+    // Use the same clinical labels in the portal and the shared document.
+    function reportFields(c,r) {
+        const interpreter = unique((r.resultsInterpreter || r.author || []).map(p => p.display));
+        const reason = unique([...(c.study?.reasonCode || []).map(label),
+          ...(c.study?.reasonReference || []).map(ref => ref.display)]);
+        return [
+          ["Examination",label(r.code) || r.description || label(r.type) || c.title],
+          ["Date",dateLabel(examDate(r) || c.date)],["Status",r.docStatus || r.status],
+          ["Facility or performer",c.facility],["Interpreter or author",interpreter],
+          ["Clinical indication",reason],["Conclusion",r.conclusion],
+          ["Coded conclusion",unique((r.conclusionCode || []).map(label))]
+        ];
     }
 
     // Show the supplied clinical fields verbatim. Never infer findings from a conclusion.
@@ -671,16 +690,7 @@
       details.replaceChildren();
       for (const r of c.reports) {
         const box = add(details,"article");
-        const interpreter = unique((r.resultsInterpreter || r.author || []).map(p => p.display));
-        const reason = unique([...(c.study?.reasonCode || []).map(label),
-          ...(c.study?.reasonReference || []).map(ref => ref.display)]);
-        const fields = [
-          ["Examination",label(r.code) || r.description || label(r.type) || c.title],
-          ["Date",dateLabel(examDate(r) || c.date)],["Status",r.docStatus || r.status],
-          ["Facility or performer",c.facility],["Interpreter or author",interpreter],
-          ["Clinical indication",reason],["Conclusion",r.conclusion],
-          ["Coded conclusion",unique((r.conclusionCode || []).map(label))]
-        ];
+        const fields = reportFields(c,r);
         for (const [name,value] of fields) {
           if (!value) continue;
           add(box,"h3",name);
@@ -720,10 +730,10 @@
 
     // Collect available series without loading pixels. Skip unsupported raw DICOM.
     // Referenced Media is patient-checked and WADO URLs require all three verified UIDs.
-    async function prepareImages(c,card,buttons) {
+    async function imageSources(c) {
       const groups = [];
       const images = c.reports.flatMap(files).filter(a => /^image\/(png|jpeg)$/.test(mime(a)) && usable(a));
-      const note = add(card,"p","Checking image availability…");
+
       let issue;
       const viewers = new Set();
       for (const r of c.reports) {
@@ -755,6 +765,13 @@
           if (frames.length) groups.push({name:s.description || "Series " + (s.number || groups.length+1),images:frames});
         }
       }
+      return {groups,issue,viewers};
+    }
+
+    // Offer image actions after resolving the available series.
+    async function prepareImages(c,card,buttons) {
+      const note = add(card,"p","Checking image availability…");
+      const {groups,issue,viewers} = await imageSources(c);
       if (!card.isConnected) return;
       for (const url of viewers) {
         const link = add(buttons,"a","Open imaging viewer","action");
@@ -955,7 +972,9 @@
 
     // Encode short JSON values and encrypted bytes for SMART Health Links.
     function encode(bytes) {
-      return btoa(Array.from(bytes,b => String.fromCharCode(b)).join(""))
+      let binary = "";
+      for (let i=0; i<bytes.length; i+=8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+      return btoa(binary)
         .replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
     }
 
@@ -969,19 +988,88 @@
       return encode(encoder.encode(JSON.stringify(value)));
     }
 
+    // Convert verified file bytes to FHIR Attachment.data without carrying source URLs.
+    async function inlineFile(a) {
+      const blob = await attachment(a,lifetime.signal);
+      return new Promise((accept,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => accept({contentType:blob.type,data:reader.result.split(",")[1]});
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    // Build one patient-scoped document per exam, including all loaded cards regardless of filters.
+    async function examDocument(card,subject) {
+      const c = {...card,...describe(card)};
+      const study = c.study;
+      const lines = [unique([dateLabel(c.date),c.modality,c.body,c.facility]),study?.status];
+      if (study?.numberOfInstances != null) lines.push(study.numberOfInstances + " images");
+      if (study?.numberOfSeries != null) lines.push(study.numberOfSeries + " series");
+      const content = [];
+      for (const r of c.reports) {
+        for (const [name,value] of reportFields(c,r)) {
+          if (value) lines.push(name + ": " + value);
+        }
+        for (const ref of r.result || []) lines.push(resultText(await resolve(r,ref,"Observation"),ref));
+        for (const a of files(r)) {
+          if (usable(a) && ["application/pdf","text/plain"].includes(mime(a))) {
+            content.push({attachment:{...await inlineFile(a),title:a.title}});
+          }
+        }
+      }
+      const {groups,issue,viewers} = await imageSources(c);
+      if (issue) throw issue;
+      if (viewers.size) lines.push("External imaging viewer access is not included.");
+      for (const group of groups) {
+        for (const a of group.images) content.push({attachment:{...await inlineFile(a),title:group.name}});
+      }
+      const description = lines.filter(Boolean).join("\n");
+      content.unshift({attachment:{contentType:"text/plain",data:btoa(encodeURIComponent(description)
+        .replace(/%([0-9a-f]{2})/gi,(_,hex) => String.fromCharCode(parseInt(hex,16))))}});
+      return {fullUrl:"urn:uuid:" + crypto.randomUUID(),resource:{resourceType:"DocumentReference",
+        status:"current",subject:{reference:subject},type:{text:c.title},description,content}};
+    }
+
+    // A shared record can open only embedded bytes. Never follow references from a scanned code.
+    function displayExam(area,doc) {
+      const box = add(area,"article");
+      const title = label(doc.type) || "Examination";
+      add(box,"h3",title);
+      add(box,"p",doc.description).style.whiteSpace = "pre-wrap";
+      const series = new Map();
+      const documents = [];
+      for (const {attachment:a} of doc.content.slice(1)) {
+        if (!a?.data || typeof a.data !== "string") continue;
+        const file = {data:a.data,contentType:mime(a),title:a.title};
+        if (["image/jpeg","image/png"].includes(file.contentType)) {
+          const name = file.title || "Images";
+          if (!series.has(name)) series.set(name,{name,images:[]});
+          series.get(name).images.push(file);
+        } else if (["application/pdf","text/plain"].includes(file.contentType)) documents.push(file);
+      }
+      const buttons = add(box,"div","","actions");
+      if (documents.length) action(buttons,"View report",() => openReport({title,
+        reports:[{description:title,presentedForm:documents}]}));
+      if (series.size) action(buttons,"View images",() => openImages(title,[...series.values()]));
+    }
+
     // Create a small R4 collection from the displayed identity and results only.
-    function snapshot() {
+    async function snapshot() {
+      if (pending.size || records.size !== 3) throw new Error();
       const subject = "urn:uuid:" + crypto.randomUUID();
       const patient = { resourceType:"Patient", name:[{text:field("name").textContent}] };
       const gender = field("gender").textContent;
       if (gender !== missing) patient.gender = gender;
       if (field("birth").dataset.date) patient.birthDate = field("birth").dataset.date;
+      const documents = [];
+      for (const card of exams()) documents.push(await examDocument(card,subject));
       return {resourceType:"Bundle",type:"collection",timestamp:new Date().toISOString(),
         entry:[{fullUrl:subject,resource:patient}, ...readings.map(r => ({
           fullUrl:"urn:uuid:" + crypto.randomUUID(),
           resource:{resourceType:"Observation",status:"unknown",subject:{reference:subject},
             code:{text:r.label},valueString:r.value,effectiveDateTime:r.date || undefined}
-        }))]};
+        })),...documents]};
     }
 
     // Produce a compact direct-encryption JWE. A fresh key stays in the URL fragment.
@@ -990,7 +1078,7 @@
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const encrypted = new Uint8Array(await crypto.subtle.encrypt(
         {name:"AES-GCM",iv,additionalData:encoder.encode(header)},key,
-        encoder.encode(JSON.stringify(snapshot()))));
+        encoder.encode(JSON.stringify(await snapshot()))));
       return [header,"",encode(iv),encode(encrypted.slice(0,-16)),encode(encrypted.slice(-16))].join(".");
     }
 
@@ -1002,8 +1090,12 @@
       if (parts.length !== 5 || wrapped || meta.alg !== "dir" || meta.enc !== "A256GCM" ||
           decode(tag).length !== 16 || decode(iv).length !== 12 || decode(secret).length !== 32) throw new Error();
       const key = await crypto.subtle.importKey("raw",decode(secret),"AES-GCM",false,["decrypt"]);
+      const ciphertext = decode(body);
+      const combined = new Uint8Array(ciphertext.length+16);
+      combined.set(ciphertext);
+      combined.set(decode(tag),ciphertext.length);
       const plain = await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),
-        additionalData:encoder.encode(header)},key,new Uint8Array([...decode(body),...decode(tag)]));
+        additionalData:encoder.encode(header)},key,combined);
       return JSON.parse(decoder.decode(plain));
     }
 
@@ -1015,7 +1107,7 @@
           patient.resourceType !== "Patient" || !first.fullUrl) throw new Error();
       const area = field("summary");
       add(area,"h3",patientName(patient));
-      add(area,"p",unique([patient.gender, dateLabel(patient.birthDate)]));
+      add(area,"p",unique([patient.gender, dateLabel(patient.birthDate), "Age " + age(patient.birthDate)]));
       add(area,"p","Shared on " + dateLabel(bundle.timestamp));
       add(area,"h3","Recent results");
       const list = add(area,"ul");
@@ -1026,6 +1118,11 @@
         if (r.effectiveDateTime) add(value,"time",dateLabel(r.effectiveDateTime));
       }
       if (!list.childElementCount) add(area,"p","No measurements were included.");
+      add(area,"h3","Radiology & Imaging");
+      const docs = rows.map(e => e.resource).filter(r => r.resourceType === "DocumentReference" &&
+        r.subject?.reference === first.fullUrl);
+      if (!docs.length) add(area,"p","No radiology examinations were included.");
+      for (const doc of docs) displayExam(area,doc);
     }
 
     // Draw a QR locally. The link is never submitted to an external QR generator.
@@ -1096,7 +1193,7 @@
         showCode(new URL("./",location.href).href + "#shlink:/" +
           pack({url,key:encode(bytes),label:"Patient summary"}));
       } catch {
-        field("share-status").textContent = "Could not create the link. Please try again.";
+        field("share-status").textContent = "Could not share the full record. Check that all sections and files are available, then retry.";
       } finally {
         field("consent").disabled = false;
         field("consent").checked = false;
@@ -1113,7 +1210,7 @@
         const {url,key} = JSON.parse(decoder.decode(decode(fragment)));
         if (!sharingEnabled || !url.startsWith(manifestBase + "/") ||
             !/^[A-Za-z0-9_-]+$/.test(url.slice(manifestBase.length+1))) throw new Error();
-        const request = JSON.stringify({recipient:"SMART patient portal viewer",embeddedLengthMax:100000});
+        const request = JSON.stringify({recipient:"SMART patient portal viewer",embeddedLengthMax:25000000});
         const manifest = await (await transfer(url,request)).json();
         const file = manifest.files.find(item => item.contentType === "application/fhir+json");
         let token = file.embedded;
