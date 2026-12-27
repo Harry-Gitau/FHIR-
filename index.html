@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My record | SMART Patient App</title>
+  <title>AfyaLink | Your health, connected</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     * { box-sizing: border-box }
@@ -63,33 +63,227 @@
     #qr { display:block; width:min(100%,24rem); margin:auto; image-rendering:pixelated }
     #share label { cursor:pointer }
     @media print { #share { display:none } }
+    :root { --bg:#f5f9fa; --paper:white; --ink:#102f46; --muted:#466174; --line:#dbe7eb; --teal:#006e68; --wash:#def5ee; --hero:#ecf9f5; --lift:0 5px 20px #16466308 }
+    :root.dark { color-scheme:dark; --bg:#091c2b; --paper:#122d41; --ink:#f4f9fa; --muted:#bed2da; --line:#315165; --teal:#74e0cc; --wash:#153f45; --hero:#143646; --lift:none }
+    [hidden] { display:none!important }
+    body { background:var(--bg); color:var(--ink); font-size:1rem }
+    main { max-width:1200px; padding:0 28px 3rem }
+    main>header { padding:22px 0; gap:12px; justify-content:flex-end }
+    .brand { display:inline-flex; align-items:center; margin-right:auto; font-size:1.65rem; letter-spacing:-1.2px; font-weight:800; line-height:1 }
+    .brand span, a, svg { color:var(--teal) }
+    .brand svg { margin-right:10px }
+    .icon { width:22px; height:22px; vertical-align:middle; flex:none; color:inherit }
+    input,select,button,.action,section,article,dialog { background:var(--paper); color:var(--ink); border-color:var(--line) }
+    input,select { border-color:#809ba8 }
+    button,.action { transition:background .18s,transform .18s; display:inline-flex; align-items:center; justify-content:center; gap:9px; border-radius:12px; padding:.65rem 1rem }
+    button:hover,.action:hover,.primary { background:#00766e; color:white; border-color:#00766e }
+    .primary:hover { background:#005951 }
+    #theme { padding:10px; border-radius:50% }
+    article p,dt,time,.sub,#count,footer,.features p { color:var(--muted) }
+    h1,h2,h3 { letter-spacing:-.035em; line-height:1.2 }
+    h2 { font-size:1.38rem }
+    h3 { font-size:1.13rem }
+    section,article { box-shadow:var(--lift); border-radius:20px }
+    #signed-out,#results,#radiology { background:none; border:0; padding:0; box-shadow:none }
+    #signed-out { margin:8px 0 }
+    .hero { display:grid; grid-template-columns:1.1fr 1fr; align-items:center; padding:clamp(28px,4vw,60px); background:linear-gradient(105deg,var(--hero),var(--wash)); border-radius:32px; gap:1rem }
+    .art { width:100%; max-height:415px }
+    .hero h1 { font-size:clamp(2.7rem,5.3vw,4.8rem); letter-spacing:-.065em; line-height:1.04; margin:20px 0 }
+    .hero h1 span { color:var(--teal) }
+    .hero p { max-width:430px }
+    .hero .sub { font-size:1.12rem; margin:0 0 1.6rem }
+    .eyebrow { text-transform:uppercase; letter-spacing:.13em; font-size:.78rem; font-weight:750; color:var(--teal) }
+    #demo-login { padding:15px 23px; box-shadow:0 7px 14px #00655c20 }
+    #demo-login svg { margin-left:12px }
+    .hint { font-size:.94rem; color:var(--muted); margin-bottom:0 }
+    .features { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin:22px 0 }
+    .features article { padding:24px; margin:0 }
+    .features p { margin:.5rem 0 0 }
+    .tile { display:grid; place-items:center; background:var(--wash); color:var(--teal); width:46px; height:46px; border-radius:14px; margin-bottom:16px }
+    .features article:nth-child(2) .tile,#rows li:nth-child(3) .tile { background:#e5ecff;color:#3457ac }
+    .features article:nth-child(3) .tile,#rows li:nth-child(4) .tile { background:#fff0d7;color:#935000 }
+    #rows li:nth-child(2) .tile { background:#ffe8e4;color:#aa4039 }
+    footer { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; font-size:.95rem; padding:.6rem 0 }
+    summary { cursor:pointer; color:var(--teal); font-weight:600; padding:.55rem 0 }
+    .badge { font-size:.88rem; font-weight:650; background:var(--wash);color:var(--teal) }
+    #dashboard { display:grid; grid-template-columns:205px minmax(0,1fr); gap:28px }
+    nav { position:sticky; top:16px; align-self:start; display:grid; gap:6px; background:var(--paper); padding:14px; border:1px solid var(--line); border-radius:20px }
+    nav a,nav button { display:flex; align-items:center; justify-content:flex-start; text-decoration:none; gap:12px; padding:14px 12px; border:0; border-radius:12px; color:var(--muted); font-weight:600 }
+    nav a:hover,nav a[aria-current] { color:var(--teal); background:var(--wash) }
+    section { scroll-margin:1rem }
+    #identity { margin:0; border:none; background:linear-gradient(110deg,#102f46,#085963); color:white; padding:clamp(20px,3vw,36px) }
+    #identity dt,#identity .eyebrow { color:#b4e8e2 }
+    #identity dl { margin-top:22px; padding-top:20px; border-top:1px solid #ffffff38 }
+    .profile { display:flex; align-items:center; gap:18px }
+    #name { font-size:clamp(1.3rem,3vw,2rem); margin-top:4px }
+    #avatar { display:grid; place-items:center; color:#094c4c; background:#b6f4df; border-radius:50%; width:68px; height:68px; flex:none; font-size:1.45rem; font-weight:750 }
+    #results,#radiology,#share { margin-top:32px }
+    #rows { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+    #rows li { background:var(--paper); border:1px solid var(--line); padding:17px; border-radius:18px; display:block; font-weight:600; box-shadow:var(--lift) }
+    #rows li span { display:block; text-align:left; margin:6px 0 0 }
+    #rows strong { font-size:clamp(1.15rem,2vw,1.52rem); letter-spacing:-.045em; font-weight:700 }
+    #rows time { font-weight:400; font-size:.92rem }
+    #rows small { font-size:.94rem; font-weight:500; letter-spacing:0 }
+    .tools { align-items:end }
+    #count { margin-bottom:0 }
+    #cards article { display:flow-root }
+    .preview { float:left; width:24%; max-width:180px; margin-right:20px; background:black; border-radius:14px; aspect-ratio:1; object-fit:contain }
+    #output { padding:1rem; border-radius:16px; background:var(--hero) }
+    #qr { border-radius:16px; max-width:300px; margin-bottom:1rem }
+    #viewer { background:#091b2b; color:white; max-height:96dvh }
+    #viewer button { background:#163448; border-color:#436072; color:white }
+    #viewer button:hover { background:#00766e }
+    #workspace { display:flex; gap:12px; margin-top:14px }
+    #stage { flex:1; min-width:0; margin:0; height:48vh }
+    #strip { max-height:48vh; overflow:auto; width:86px; flex:none }
+    #strip button { flex-direction:column; width:100%; padding:4px; margin-bottom:6px; border:2px solid transparent }
+    #strip [aria-current] { border-color:#53e3c9 }
+    #strip img { width:100%; max-height:68px; object-fit:contain }
+    #insights { width:30%; overflow:auto; max-height:48vh; white-space:pre-wrap; background:#153145; padding:12px }
+    #insights p { color:#deedf1 }
+    #viewer .actions { justify-content:center }
+    .chart { width:100%; max-height:110px; color:var(--teal) }
+    #summary article { overflow-wrap:anywhere }
+    @media(prefers-reduced-motion:no-preference) {
+      #status:not(:empty)::after,#message:not(:empty):not(.done)::after { content:""; display:block; height:68px; border-radius:14px; margin-top:14px; background:linear-gradient(115deg,var(--line),var(--paper),var(--line));background-size:200% 100%;animation:glow 1.6s infinite }
+      @keyframes glow { to { background-position:-200% 0 } }
+      button:hover,.action:hover { transform:translateY(-1px) }
+    }
+    @media(max-width:1000px) {
+      #dashboard { display:block }
+      nav { position:static; display:flex; flex-wrap:wrap; margin-bottom:12px; padding:6px }
+      nav a,nav button { flex:1; white-space:nowrap; justify-content:center }
+    }
+    @media(max-width:760px) {
+      main { padding:0 16px 2rem }
+      .hero,.features { grid-template-columns:1fr }
+      .hero { padding:26px 20px; gap:4px }
+      .art { max-height:230px }
+      .features { gap:12px }
+      .features article { padding:18px }
+      .features .tile { float:left; margin:0 14px 8px 0 }
+      #rows { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      #rows li { padding:13px }
+      .preview { float:none; width:100%; max-width:none; height:170px; margin-bottom:12px }
+      .brand { font-size:1.4rem }
+      .brand svg { width:32px }
+      nav { gap:0 }
+      nav a,nav button { flex-direction:column; font-size:.84rem; padding:9px 6px; gap:4px }
+      #workspace { display:block }
+      #strip { width:100%; display:flex; gap:5px }
+      #strip button { width:58px; flex:none }
+      #insights { width:100%; max-height:26vh }
+      #stage { height:38vh }
+      #avatar { width:48px; height:48px; font-size:1.1rem }
+      .profile { gap:10px }
+      #viewer .actions button { padding:8px }
+      .tools label:first-child { flex-basis:100% }
+      main>header { gap:8px;padding:14px 0 }
+    }
+    @media print {
+      nav,#theme,#share,#strip,#dashboard .tools,#sign-out,#switch-demo,.actions,button,main>header .badge { display:none!important }
+      #dashboard:not([hidden]) { display:block }
+      #identity,#identity dt,#identity .eyebrow,body,section,article { background:white!important; color:black!important }
+      article,li { break-inside:avoid }
+    }
+    @media(max-width:540px) {
+      main>header .badge { font-size:.76rem; padding:.25rem .48rem }
+      main>header { gap:6px }
+      main>header .brand { font-size:1.2rem }
+      .brand svg { margin-right:6px; width:29px }
+      #theme { padding:8px }
+      #switch-demo,#sign-out { padding:9px 12px }
+      nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) }
+      .features article { display:grid; grid-template-columns:auto 1fr; align-items:center }
+      .features .tile { margin:0 12px 0 0 }
+      .features p { grid-column:1/-1 }
+      #rows li { display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:6px }
+      #rows .tile { margin:0 0 4px }
+      #rows li span { margin-top:auto }
+      #identity dl { column-gap:1rem }
+      #cards .actions button { flex:1; padding:10px }
+    }
+    @media print { #timeline button { display:block; border:0 } }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="moon" viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 .01 0M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1 1M18 18l1 1M5 19l1-1M18 6l1-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="image" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M4 15v5h5M15 20h5v-5M12 7a5 5 0 1 0 .01 0" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="shareicon" viewBox="0 0 24 24"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 15h2v2h-2zM21 15v6h-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="home" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10h-6v-7H9v7H3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="height" viewBox="0 0 24 24"><path d="M6 3h12v18H6zM6 7h5M6 11h3M6 15h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="drop" viewBox="0 0 24 24"><path d="M12 2Q5 11 5 15a7 7 0 0 0 14 0Q19 11 12 2Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="lab" viewBox="0 0 24 24"><path d="M8 3h8M10 3v7L4 20h16l-6-10V3M8 14h8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol><symbol id="doc" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5zM9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol></defs></svg>
   <main>
     <header>
-      <h1>My record</h1>
+<span class="brand"><svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true"><rect width="42" height="42" rx="13" fill="#007970"/><path d="M21 10v22M10 21h22" stroke="white" stroke-width="7" stroke-linecap="round"/><path d="M5 22h10l4-6 4 11 4-5h10" stroke="#63dec2" fill="none" stroke-width="2.6" stroke-linejoin="round"/></svg>Afya<span>Link</span></span>
+      <span class="badge">Sandbox demo</span>
+      <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode"><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
       <a class="action" id="switch-demo" hidden href="./launch.html?iss=https%3A%2F%2Flaunch.smarthealthit.org%2Fv%2Fr4%2Fsim%2FWzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd%2Ffhir">Switch to Avery</a>
       <button id="sign-out" hidden>Sign out</button>
     </header>
     <p id="status" role="status">Loading your record…</p>
     <p id="error" role="alert"></p>
     <section id="signed-out" hidden>
-      <h2>Explore a sample patient record</h2>
-      <p>Sign in with the synthetic patient <strong>Avery QRDemo-E936D462</strong> to see recent results, a radiology report, test images and QR sharing.</p>
-      <p>Use the button below to open Avery’s own sign-in page. Check that the Patient field shows Avery, then choose <strong>Login</strong>, then <strong>Approve</strong>.</p>
-      <div class="actions">
-        <a class="action primary" id="demo-login" href="./launch.html?iss=https%3A%2F%2Flaunch.smarthealthit.org%2Fv%2Fr4%2Fsim%2FWzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd%2Ffhir">Sign in with Avery</a>
+      <div class="hero">
+        <div>
+          <span class="eyebrow">SMART on FHIR R4 · Patient portal</span>
+          <h1>Your health,<br><span>connected.</span></h1>
+          <p class="sub">Explore a sample health record with Avery, a synthetic patient in the SMART sandbox.</p>
+          <a class="action primary" id="demo-login" href="./launch.html?iss=https%3A%2F%2Flaunch.smarthealthit.org%2Fv%2Fr4%2Fsim%2FWzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd%2Ffhir">Sign in with Avery<svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+          <p class="hint">Confirm <strong>Avery QRDemo-E936D462</strong> in the sandbox, then choose <strong>Login</strong> and <strong>Approve</strong>.</p>
+        </div>
+        <svg class="art" viewBox="0 0 520 430" aria-hidden="true">
+ <defs>
+  <linearGradient id="a" x2=".8" y2="1"><stop stop-color="#c7f2e7"/><stop offset="1" stop-color="#78d4c4"/></linearGradient>
+  <linearGradient id="b" x2="1" y2="1"><stop stop-color="#0ca496"/><stop offset="1" stop-color="#025765"/></linearGradient>
+  <filter id="shadow" x="-50%" y="-40%" width="210%" height="200%"><feDropShadow dx="0" dy="12" stdDeviation="12" flood-color="#063545" flood-opacity=".18"/></filter>
+ </defs>
+ <circle cx="268" cy="214" r="188" fill="url(#a)"/>
+ <circle cx="268" cy="214" r="202" fill="none" stroke="#56b4a5" stroke-dasharray="3 8"/>
+ <circle cx="400" cy="98" r="46" fill="#ffc064"/>
+ <g fill="#076b6e"><path d="M335 376Q351 164 475 162Q471 269 335 376"/><path d="M347 380Q449 256 507 292Q486 348 347 380"/><path d="M173 367Q41 334 31 225Q129 224 173 367"/></g>
+ <path d="M164 381Q115 269 3 300Q33 382 164 381M346 392Q448 323 471 365Q452 399 346 392" fill="#28ab97"/>
+ <g fill="none" stroke="#8cdbc4" stroke-width="2"><path d="M352 354L449 193M355 371L476 304M154 346L53 251M145 366L26 314"/></g>
+ <g transform="translate(155 36) rotate(8 108 172)" filter="url(#shadow)">
+  <rect width="219" height="351" y="5" fill="#091f38" rx="34"/>
+  <rect width="219" height="351" fill="#164059" rx="34"/>
+  <rect x="9" y="9" width="201" height="333" rx="26" fill="#f7fffd"/>
+  <rect x="76" y="15" width="68" height="10" fill="#15374e" rx="5"/>
+  <circle cx="48" cy="61" r="20" fill="#d4f5ec"/>
+  <path d="M48 50v22M37 61h22" stroke="#008d81" stroke-width="7" stroke-linecap="round"/>
+  <path d="M83 55h68" stroke="#123a50" stroke-width="9" stroke-linecap="round"/>
+  <path d="M83 70h43" stroke="#a2bfc5" stroke-width="6" stroke-linecap="round"/>
+  <rect x="24" y="96" width="170" height="115" rx="16" fill="url(#b)"/>
+  <path d="M109 185Q48 142 77 123Q94 111 109 131Q124 111 141 123Q170 142 109 185" fill="#ff907b"/>
+  <path d="M38 155h44l10-14 11 26 11-39 11 27h54" stroke="white" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <g stroke="#d2e6e8" stroke-width="9" stroke-linecap="round"><path d="M73 239h89M73 277h71"/></g>
+  <circle cx="43" cy="239" r="12" fill="#ffd585"/><circle cx="43" cy="277" r="12" fill="#5dcaba"/>
+  <rect x="78" y="325" width="64" height="5" rx="3" fill="#174054"/>
+ </g>
+ <g filter="url(#shadow)" transform="translate(51 95) rotate(-8)">
+  <rect width="132" height="105" rx="19" fill="white"/>
+  <path d="M21 22h45" stroke="#24465b" stroke-width="7" stroke-linecap="round"/>
+  <path d="M20 82V65M38 82V54M56 82V62M74 82V43M92 82V51M110 82V34" stroke="#17ad9c" stroke-width="10" stroke-linecap="round"/>
+ </g>
+ <g filter="url(#shadow)" transform="translate(325 258) rotate(6)">
+  <rect width="122" height="84" rx="19" fill="white"/>
+  <circle cx="40" cy="42" r="23" fill="#d0f4e8"/>
+  <path d="M29 42l8 8 15-17" fill="none" stroke="#007c71" stroke-width="5" stroke-linecap="round"/>
+  <path d="M76 36h26M76 50h16" stroke="#89b5bf" stroke-width="7" stroke-linecap="round"/>
+ </g>
+ <path fill="#ff9b67" d="M85 37q0 22 22 22-22 0-22 22 0-22-22-22 22 0 22-22M478 88q0 14 14 14-14 0-14 14 0-14-14-14 14 0 14-14"/>
+</svg>
+
       </div>
+      <div class="features"><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#pulse"/></svg></div><h2>Recent results</h2><p>Check blood pressure, height and cholesterol readings.</p></article><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#image"/></svg></div><h2>Radiology & imaging</h2><p>Explore test images and read the original report.</p></article><article><div class="tile"><svg class="icon" aria-hidden="true"><use href="#shareicon"/></svg></div><h2>Share by QR code</h2><p>Create a read-only snapshot with a SMART Health Link.</p></article></div>
+      <footer>
       <details style="margin:1.25rem 0">
         <summary style="cursor:pointer">Other sandbox patients</summary>
         <p>The standard list shows ten other patients. Use “Sign in with Avery” above for the radiology demo.</p>
         <a href="./launch.html?picker=all">Browse other patients</a>
       </details>
-      <a href="./health.html">Health check</a>
+      <a href="./health.html">Health check</a></footer>
     </section>
+    <div id="dashboard" hidden>
+    <nav aria-label="Patient record"><a href="#identity" ><svg class="icon" aria-hidden="true"><use href="#home"/></svg>Overview</a><a href="#results" ><svg class="icon" aria-hidden="true"><use href="#pulse"/></svg>Results</a><a href="#radiology" ><svg class="icon" aria-hidden="true"><use href="#image"/></svg>Imaging</a><a href="#documents" ><svg class="icon" aria-hidden="true"><use href="#doc"/></svg>Reports</a><a href="#share" id="nav-share" hidden><svg class="icon" aria-hidden="true"><use href="#shareicon"/></svg>Share</a><button id="paper"><svg class="icon" aria-hidden="true"><use href="#printer"/></svg>Print</button></nav>
+    <div>
     <section id="identity" aria-label="Patient information" hidden>
-      <h2 id="name"></h2>
+      <div class="profile"><span id="avatar" aria-hidden="true"></span><div><span class="eyebrow">My health record</span><h1 id="name"></h1></div></div>
       <dl>
         <div><dt>Gender</dt><dd id="gender"></dd></div>
         <div><dt>Birth date</dt><dd id="birth"></dd></div>
@@ -99,7 +293,7 @@
     <section id="results" hidden>
       <h2>Recent results</h2>
       <p id="message" role="status">Loading results…</p>
-      <ul id="rows"></ul>
+      <ul id="rows"></ul><div id="history"></div>
     </section>
     <section id="radiology" hidden>
       <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="4"/><circle cx="12" cy="11" r="6"/><path d="M7 19h10"/></svg> Radiology &amp; Imaging</h2>
@@ -112,9 +306,10 @@
       <p id="count" role="status"></p>
       <div id="cards"></div>
     </section>
+    <section id="documents"><h2>Report timeline</h2><div id="timeline"></div></section>
     <section id="share" hidden aria-labelledby="share-heading">
-      <h2 id="share-heading">Share a SMART Health Link</h2>
-      <p>Share a snapshot of your identity, recent results and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
+      <span class="eyebrow">AfyaLink · Digital wallet</span><h2 id="share-heading">Share a SMART Health Link</h2>
+      <p>Share a snapshot of your identity, latest readings (excluding historical trends) and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
       <p>Anyone with the link or QR code can read and save this summary without signing in. Signing out or hiding the code won’t revoke it. There is no guaranteed expiration.</p>
       <label><input type="checkbox" id="consent"> I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.</label>
       <div class="actions"><button id="create" class="primary" disabled>Create QR code</button></div>
@@ -129,8 +324,9 @@
         </div>
       </div>
     </section>
+    </div></div>
     <section id="snapshot" hidden>
-      <h2>Shared patient summary</h2>
+      <h1>Shared patient summary</h1>
       <p>Unverified sandbox snapshot. For demonstration only.</p>
       <div id="summary"></div>
       <a href="./">Return to the app</a>
@@ -145,16 +341,139 @@
     <header><h2 id="exam"></h2><button id="closeImage">Close viewer</button></header>
     <p>For patient review only. Not for diagnostic interpretation.</p>
     <label>Series<select id="series"></select></label>
-    <div id="stage" tabindex="0" role="group" aria-label="Image. Drag to pan or use Shift and arrow keys."><img id="scan" draggable="false" alt="" hidden></div>
+    <div id="workspace"><div id="strip" aria-label="Image list"></div><div id="stage" tabindex="0" role="group" aria-label="Image. Drag to pan or use Shift and arrow keys."><img id="scan" draggable="false" alt="" hidden></div>
+    <aside id="insights" hidden></aside></div>
     <div id="feedback" role="status"></div>
     <div class="actions">
       <button id="prev">Previous image</button><span id="position"></span><button id="next">Next image</button>
-      <button id="minus">Zoom out</button><button id="plus">Zoom in</button>
+      <button id="minus">Zoom out</button><span id="percent"></span><button id="plus">Zoom in</button>
       <button id="reset">Reset view</button><button id="full">Full screen</button>
     </div>
   </dialog>
 
   <script>
+    // Switch the page palette without storing any patient or browser data.
+    field("theme").onclick = () => {
+      const dark = document.documentElement.classList.toggle("dark");
+      field("theme").setAttribute("aria-pressed",String(dark));
+      field("theme").querySelector("use").setAttribute("href",dark ? "#sun" : "#moon");
+    };
+    // Print the loaded record without sharing controls or the QR.
+    field("paper").onclick = () => window.print();
+
+    // Add one of the page's accessibility-neutral line icons beside a visible label.
+    function tile(parent,icon) {
+      const block = add(parent,"div","","tile");
+      const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
+      const use = document.createElementNS(svg.namespaceURI,"use");
+      use.setAttribute("href","#"+icon);
+      svg.setAttribute("class","icon");
+      svg.setAttribute("aria-hidden","true");
+      svg.append(use);
+      block.append(svg);
+    }
+
+    // Identify the section currently in view, including short sections near the bottom.
+    function markSection() {
+      if (field("dashboard").hidden) return;
+      const links = [...document.querySelectorAll("nav a:not([hidden])")].filter(a => !field(a.hash.slice(1)).hidden);
+      if (!links.length) return;
+      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight-2;
+      const current = window.scrollY < 15 ? links[0] : end ? links.at(-1) : links.filter(a =>
+        field(a.hash.slice(1)).getBoundingClientRect().top < innerHeight*.37).at(-1) || links[0];
+      for (const link of links) {
+        if (link === current) link.setAttribute("aria-current","location");
+        else link.removeAttribute("aria-current");
+      }
+    }
+    window.addEventListener("scroll",markSection,{passive:true});
+
+    // Reuse the patient-scoped results. Only chart dated readings with matching units.
+    function showHistory(items) {
+      const box = field("history");
+      box.replaceChildren();
+      for (const [code,title] of [["8302-2","Height"],["8480-6","Systolic"],["8462-4","Diastolic"],["2085-9","HDL"],["13457-7","LDL"]]) {
+        const values = [];
+        for (const item of items) {
+          const source = hasCode(item,code) ? item : hasCode(item,"85354-9") &&
+            item.component?.find(part => hasCode(part,code));
+          const q = source?.valueQuantity;
+          if (Number.isFinite(q?.value) && !q.comparator && Number.isFinite(measuredAt(item))) {
+            values.push({value:q.value,unit:q.unit || q.code,date:timestamp(item),at:measuredAt(item)});
+          }
+        }
+        const points = values.filter(v => v.unit && v.unit === values[0].unit).reverse();
+        if (points.length < 2 || points[0].at === points.at(-1).at) continue;
+        const panel = add(box,"details");
+        add(panel,"summary",title+" history ("+points.length+")");
+        const numbers = points.map(v => v.value);
+        const low = Math.min(...numbers), range = Math.max(...numbers)-low || 1;
+        const graph = document.createElementNS("http://www.w3.org/2000/svg","svg");
+        graph.setAttribute("viewBox","0 0 360 96");
+        graph.setAttribute("class","chart");
+        graph.setAttribute("aria-hidden","true");
+        const line = document.createElementNS(graph.namespaceURI,"polyline");
+        line.setAttribute("fill","none");
+        line.setAttribute("stroke","currentColor");
+        line.setAttribute("stroke-width","3");
+        line.setAttribute("points",points.map(v => [8+344*(v.at-points[0].at)/(points.at(-1).at-points[0].at),
+          88-80*(v.value-low)/range].join(",")).join(" "));
+        graph.append(line);
+        panel.append(graph);
+        for (const point of points.reverse()) add(panel,"p",dateLabel(point.date)+" · "+point.value+" "+point.unit);
+      }
+    }
+
+    // Make a local thumbnail only for an image whose bytes are already authorized.
+    // Remote series stay on demand, so the portal does not fetch an entire study on load.
+    async function preview(parent,file,style) {
+      if (!file.data) return;
+      try {
+        const blob = await attachment(file,lifetime.signal);
+        if (!parent.isConnected) return;
+        const image = document.createElement("img");
+        image.alt = "";
+        image.className = style;
+        const url = URL.createObjectURL(blob);
+        image.onload = image.onerror = () => {
+          URL.revokeObjectURL(url);
+          if (!image.naturalWidth) image.remove();
+        };
+        image.src = url;
+        parent.prepend(image);
+      } catch { /* The full viewer handles unavailable files with retry controls. */ }
+    }
+
+    // Keep a small, keyboard-accessible selection of nearby images for long series.
+    function updateStrip(images) {
+      const strip = field("strip");
+      strip.replaceChildren();
+      const first = Math.max(0,Math.min(index-3,images.length-7));
+      for (let i=first;i<Math.min(first+7,images.length);i++) {
+        const button = action(strip,String(i+1),() => showImage(i));
+        button.setAttribute("aria-label","Image "+(i+1));
+        if (i === index) button.setAttribute("aria-current","true");
+        preview(button,images[i],"mini");
+      }
+    }
+
+    // Keep the report text next to the corresponding study in the image viewer.
+    function sideReport(card) {
+      const side = field("insights");
+      side.replaceChildren();
+      side.hidden = !card?.reports?.length;
+      if (side.hidden) return;
+      add(side,"h3","Report details");
+      for (const r of card.reports) {
+        for (const [key,value] of reportFields(card,r)) {
+          if (value) {
+            add(side,"strong",key);
+            add(side,"p",value);
+          }
+        }
+      }
+    }
+
     const missing = "Not recorded";
     const codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
 
@@ -233,6 +552,11 @@
         time.textContent = dateLabel(date);
         result.append(time);
       }
+      tile(li,{"Height":"height","Blood pressure":"pulse","HDL":"drop","LDL":"lab"}[label]);
+      if (reading?.unit) {
+        number.textContent = reading.value + " ";
+        add(number,"small",reading.unit);
+      }
       li.append(label, result);
       field("rows").append(li);
     }
@@ -267,7 +591,9 @@
         item.status !== "cancelled" && codes.some(code => hasCode(item,code))
       ).sort((a,b) => measuredAt(b)-measuredAt(a));
       readings.length = 0;
+      field("message").classList.add("done");
       field("rows").replaceChildren();
+      showHistory(items);
       field("message").textContent = items.length ? "" :
         "This sandbox patient has no matching observations.";
       if (!items.length) return;
@@ -515,7 +841,19 @@
     function renderRadiologyCards() {
       const list = field("cards");
       list.replaceChildren();
+      markSection();
       const all = exams();
+      // Use the same verified report links as the examination cards, newest first.
+      const timeline = field("timeline");
+      timeline.replaceChildren();
+      const reports = all.filter(c => c.reports.length).map(c => ({...c,...describe(c)}));
+      reports.sort((a,b) => (Date.parse(b.date)||0)-(Date.parse(a.date)||0));
+      for (const c of reports) {
+        const entry = add(timeline,"div","","actions");
+        add(entry,"time",dateLabel(c.date));
+        action(entry,c.title,() => openReport(c));
+      }
+      if (!reports.length) add(timeline,"p",pending.size ? "Loading reports…" : "No reports available.");
       const term = field("search").value.trim().toLowerCase();
       const filter = field("modality").value;
       const direction = field("order").selectedIndex ? 1 : -1;
@@ -789,7 +1127,10 @@
         link.rel = "noopener noreferrer";
         link.target = "_blank";
       }
-      if (groups.length) action(buttons,"View images",() => openImages(c.title,groups));
+      if (groups.length) {
+        preview(card,groups[0].images[0],"preview");
+        action(buttons,"View images",() => openImages(c.title,groups,c));
+      }
       if (issue && !groups.length && !viewers.size) recovery(note,issue,() => {
         note.remove();
         prepareImages(c,card,buttons);
@@ -815,6 +1156,7 @@
       const dx = stage.clientWidth * (zoom-1)/2, dy = stage.clientHeight * (zoom-1)/2;
       x = Math.max(-dx,Math.min(dx,left));
       y = Math.max(-dy,Math.min(dy,top));
+      field("percent").textContent = Math.round(zoom*100)+"%";
       scan.style.transform = "translate(" + x + "px," + y + "px) scale(" + zoom + ")";
     }
 
@@ -825,6 +1167,7 @@
       releaseImage();
       const request = frame = new AbortController();
       index = number;
+      updateStrip(images);
       field("prev").disabled = !index;
       field("next").disabled = index === images.length-1;
       field("position").textContent = (index+1) + " of " + images.length;
@@ -846,7 +1189,8 @@
     }
 
     // Present the available series and start with the first image.
-    function openImages(title,available) {
+    function openImages(title,available,card) {
+      sideReport(card);
       groups = available;
       field("exam").textContent = title;
       field("series").replaceChildren();
@@ -859,6 +1203,8 @@
     function closeImages() {
       releaseImage();
       groups = [];
+      field("strip").replaceChildren();
+      field("insights").replaceChildren();
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       viewer.classList.remove("expanded");
       field("full").textContent = "Full screen";
@@ -912,6 +1258,7 @@
     // Cancel reads, remove visible information and prevent restoring an old record from history.
     function clearRecord() {
       lifetime.abort();
+      field("timeline").replaceChildren();
       clearCode();
       readings.length = 0;
       field("summary").replaceChildren();
@@ -941,7 +1288,10 @@
         field("birth").dataset.date = patient.birthDate || "";
         field("birth").textContent = dateLabel(patient.birthDate);
         field("age").textContent = age(patient.birthDate);
+        field("avatar").textContent = patientName(patient).split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase();
+        field("dashboard").hidden = false;
         field("identity").hidden = false;
+        markSection();
         field("switch-demo").hidden = client.state.serverUrl === demoIssuer && patient.id === "5220769";
       } catch (error) {
         field("signed-out").hidden = false;
@@ -961,11 +1311,12 @@
           library.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";
           library.integrity = "sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k";
           library.crossOrigin = "anonymous";
-          library.onload = () => { field("share").hidden = false; };
+          library.onload = () => { field("share").hidden = field("nav-share").hidden = false; };
           library.onerror = () => { field("error").textContent = "QR sharing is unavailable. Reload to try again."; };
           document.head.append(library);
         }
       } catch (error) {
+        field("message").classList.add("done");
         if (!lifetime.signal.aborted) recovery(field("message"),error,() => location.reload(),"We couldn't load your recent results. Please try again later.");
       }
     }
@@ -1223,7 +1574,7 @@
     // Open only this host's manifests. The fragment key stays in this browser.
     async function receiveLink(fragment) {
       history.replaceState(null,"",location.pathname);
-      document.querySelector("h1").textContent = document.title = "Patient summary";
+      document.title = "Shared patient summary | AfyaLink";
       field("snapshot").hidden = false;
       field("status").textContent = "Opening shared summary…";
       try {
@@ -1253,4 +1604,5 @@
   </script>
 </body>
 </html>
+
 
