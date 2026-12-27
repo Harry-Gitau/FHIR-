@@ -305,7 +305,7 @@
     <section id="documents"><h2>Report timeline</h2><div id="timeline"></div></section>
     <section id="share" hidden aria-labelledby="share-heading">
       <span class="eyebrow">AfyaLink · Digital wallet</span><h2 id="share-heading">Share a SMART Health Link</h2>
-      <p>Share a snapshot of your identity, latest readings (excluding historical trends) and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
+      <p id="share-description">Share a snapshot of your identity, latest readings (excluding historical trends) and every loaded radiology examination, including reports, PDFs and available images. Filters do not limit sharing. External viewer access is excluded.</p>
       <p>Anyone with the link or QR code can read and save this summary without signing in. Signing out or hiding the code won’t revoke it. There is no guaranteed expiration.</p>
       <label><input type="checkbox" id="consent"> I confirm this is synthetic sandbox data and agree to upload the encrypted summary to the public api.vaxx.link demo.</label>
       <div class="actions"><button id="create" class="primary" disabled>Create QR code</button></div>
@@ -768,7 +768,10 @@
       smart = client;
       patientId = client.patient.id;
       if (patientId === ctPatient) {
-        add(field("identity"),"p","Open Imaging → View images for 16 de-identified CT slices from TCIA. For education only. QR sharing is disabled for this record.");
+        field("share-description").textContent = "Share only the 16 de-identified abdominal CT images, demo name, study description and TCIA credit. These are real human images for educational use. Keep the CC BY 3.0 attribution with the images.";
+        field("consent").parentElement.lastChild.textContent = " I agree to upload this encrypted, de-identified CT demonstration to the public api.vaxx.link service.";
+
+        add(field("identity"),"p","Open Imaging → View images for 16 de-identified CT slices from TCIA. For education only. Use Share to send this credited educational series.");
       }
       base = client.state.serverUrl.replace(/\/+$/, "") + "/";
       if (!base.startsWith("https://")) throw new Error();
@@ -1424,6 +1427,7 @@
     async function snapshot() {
       if (!canShare() || pending.size || records.size !== 3) throw new Error();
       const subject = "urn:uuid:" + crypto.randomUUID();
+      if (patientId === ctPatient) return ctSnapshot(subject);
       const patient = { resourceType:"Patient", name:[{text:field("name").textContent}] };
       const gender = field("gender").textContent;
       if (gender !== missing) patient.gender = gender;
@@ -1440,11 +1444,19 @@
 
     // Produce a compact direct-encryption JWE. A fresh key stays in the URL fragment.
     async function encryptSummary(key) {
-      const header = pack({alg:"dir",enc:"A256GCM",cty:"application/fhir+json"});
+      const meta = {alg:"dir",enc:"A256GCM",cty:"application/fhir+json"};
+      let payload = encoder.encode(JSON.stringify(await snapshot()));
+      // Compress only the fixed CT collection. This preserves all JPEG bytes.
+      if (patientId === ctPatient) {
+        meta.zip = "DEF";
+        const stream = new Blob([payload]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+        payload = await new Response(stream).arrayBuffer();
+      }
+      const header = pack(meta);
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const encrypted = new Uint8Array(await crypto.subtle.encrypt(
         {name:"AES-GCM",iv,additionalData:encoder.encode(header)},key,
-        encoder.encode(JSON.stringify(await snapshot()))));
+        payload));
       return [header,"",encode(iv),encode(encrypted.slice(0,-16)),encode(encrypted.slice(-16))].join(".");
     }
 
@@ -1462,7 +1474,24 @@
       combined.set(decode(tag),ciphertext.length);
       const plain = await crypto.subtle.decrypt({name:"AES-GCM",iv:decode(iv),
         additionalData:encoder.encode(header)},key,combined);
-      return JSON.parse(decoder.decode(plain));
+      if (!meta.zip) return JSON.parse(decoder.decode(plain));
+      if (meta.zip !== "DEF") throw new Error();
+      // Accept bounded, authenticated CT snapshots and continue to read older links.
+      const stream = new Blob([plain]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      const reader = stream.getReader();
+      const chunks = [];
+      let size = 0;
+      while (true) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > 2000000) {
+          await reader.cancel();
+          throw new Error();
+        }
+        chunks.push(value);
+      }
+      return JSON.parse(await new Blob(chunks).text());
     }
 
     // Display this app's collection as plain text, independently of any signed-in record.
@@ -1473,7 +1502,8 @@
           patient.resourceType !== "Patient" || !first.fullUrl) throw new Error();
       const area = field("summary");
       add(area,"h3",patientName(patient));
-      add(area,"p",unique([patient.gender, dateLabel(patient.birthDate), "Age " + age(patient.birthDate)]));
+      if (patient.gender || patient.birthDate) add(area,"p",unique([patient.gender,
+        patient.birthDate && dateLabel(patient.birthDate),patient.birthDate && "Age " + age(patient.birthDate)]));
       add(area,"p","Shared on " + dateLabel(bundle.timestamp));
       add(area,"h3","Recent results");
       const list = add(area,"ul");
@@ -1527,7 +1557,7 @@
     field("hide").onclick = clearCode;
     field("consent").onchange = () => { field("create").disabled = !field("consent").checked; };
 
-    // Allow opt-in synthetic sharing only from approved R4 sandbox launch URLs.
+    // Allow opt-in demo sharing only from approved R4 sandbox launch URLs.
     const sharingEnabled = true;
     // Filter the sandbox picker only. Clinical requests still use client.patient.id.
     const demoIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjA3NjkiLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
@@ -1540,10 +1570,36 @@
     const sandboxIssuers = new Set([sandbox,demoIssuer,pickerIssuer,ctPickerIssuer]);
     const ctPatient = "5221077";
 
-    // A public, de-identified CT study is not synthetic. Exclude it even on the shared issuer.
+    const directCtIssuer = "https://launch.smarthealthit.org/v/r4/sim/WzMsIjUyMjEwNzciLCIiLCJBVVRPIiwwLDAsMCwiIiwiIiwiIiwiIiwiIiwiIiwiIiwwLDEsIiJd/fhir";
+
+    // Only the shared picker and the original CT launch may send the verified CT excerpt.
     function canShare() {
-      return sharingEnabled && sandboxIssuers.has(smart?.state.serverUrl) &&
-        !!patientId && smart.patient.id === patientId && patientId !== ctPatient;
+      if (!sharingEnabled || !patientId || smart?.patient?.id !== patientId) return false;
+      const issuer = smart.state.serverUrl;
+      if (patientId === ctPatient) return issuer === ctPickerIssuer || issuer === directCtIssuer;
+      return sandboxIssuers.has(issuer);
+    }
+
+    // Verify the ordered JPEGs and license together before any host request.
+    // Only these approved bytes and fixed demo labels can leave this record.
+    async function ctSnapshot(subject) {
+      const report = records.get("DiagnosticReport").find(r => mine(r) &&
+        r.presentedForm?.length === 17 && r.presentedForm[0].title === "CT-081");
+      const data = report?.presentedForm.map(a => a.data?.replace(/\s/g,""));
+      if (!data) throw new Error("CT unavailable");
+      const digest = await crypto.subtle.digest("SHA-256",encoder.encode(JSON.stringify(data)));
+      if (encode(new Uint8Array(digest)) !== "bu1Clr2_AhtrApulDu6xQbBfzJqU8WYGrXzhU58kvu4") throw new Error("CT changed");
+      const sourceData = data.pop();
+      const credit = decoder.decode(decode(sourceData));
+      const document = {
+        resourceType:"DocumentReference",status:"current",subject:{reference:subject},
+        type:{text:"Abdominal CT · 16 axial images"},description:credit,
+        content:[{attachment:{contentType:"text/plain",data:sourceData}},
+          ...data.map(bytes => ({attachment:{contentType:"image/jpeg",title:"Abdominal CT",data:bytes}}))]
+      };
+      return {resourceType:"Bundle",type:"collection",timestamp:new Date().toISOString(),
+        entry:[{fullUrl:subject,resource:{resourceType:"Patient",name:[{text:"Demo AfyaCT-75a9906e"}]}},
+          {fullUrl:"urn:uuid:"+crypto.randomUUID(),resource:document}]};
     }
 
     // Isolate host requests from SMART authorization, cookies and the page URL.
@@ -1559,6 +1615,11 @@
       if (!canShare() || !field("consent").checked ||
           !smart.state.tokenResponse?.access_token || !field("output").hidden) return;
       field("create").disabled = field("consent").disabled = true;
+      if (patientId === ctPatient && typeof CompressionStream === "undefined") {
+        field("share-status").textContent = "Please use a current browser to share this CT series.";
+        field("consent").disabled = field("consent").checked = false;
+        return;
+      }
       field("share-status").textContent = "Encrypting the summary…";
       try {
         const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -1571,9 +1632,9 @@
           Authorization:"Bearer " + managementToken});
         lifetime.signal.throwIfAborted();
         showCode(new URL("./",location.href).href + "#shlink:/" +
-          pack({url,key:encode(bytes),label:"Patient summary"}));
+          pack({url,key:encode(bytes),label:patientId === ctPatient ? "TCIA CT demonstration" : "Patient summary"}));
       } catch {
-        field("share-status").textContent = "Could not share the full record. Check that all sections and files are available, then retry.";
+        field("share-status").textContent = patientId === ctPatient ? "Could not verify or share the 16 original CT images and credit. Wait for loading to finish and try again." : "Could not share the full record. Check that all sections and files are available, then retry.";
       } finally {
         field("consent").disabled = false;
         field("consent").checked = false;
