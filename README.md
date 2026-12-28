@@ -1,28 +1,31 @@
 # AfyaLink
 
-**Your health, connected.** AfyaLink is a patient portal that uses SMART on FHIR R4 to show measurements, radiology reports and images in one place. Patients can share a read-only snapshot by QR code. The app runs in the browser on GitHub Pages.
+AfyaLink is a patient portal for people who need to review measurements, radiology reports and images before an appointment. It uses SMART on FHIR R4 to read the selected patient’s record and lets the patient share an encrypted, read-only snapshot through a SMART Health Link.
 
-**[Open AfyaLink](https://harry-gitau.github.io/FHIR-/)** · [Health check](https://harry-gitau.github.io/FHIR-/health.html) · [Sharing and privacy](#sharing-and-privacy) · [Run locally](#run-locally)
+**[Open AfyaLink](https://harry-gitau.github.io/FHIR-/)** · [Source code](https://github.com/Harry-Gitau/FHIR-) · [Project contributions](#project-contributions) · [SMART workflow](#sign-in-and-permissions) · [Sharing and privacy](#sharing-and-privacy) · [Run locally](#run-locally)
 
 > [!IMPORTANT]
 > Harrison is fictional. His record includes a calibration report and a separate teaching study using licensed, de-identified human images from TCIA. The images do not depict Harrison. Sharing is limited to synthetic demonstrations and the specific licensed CT excerpt below. AfyaLink is an educational project and has not undergone clinical validation or a production privacy review.
 
 ## Try the demo as Harrison
 
+Use a current browser with JavaScript enabled and an internet connection. The deployed app starts a **standalone patient launch** using the [SMART Health IT sandbox](https://launch.smarthealthit.org/) in R4 mode. The patient picker and server settings are built in. No separate launcher setup, installation or personal healthcare credentials are required.
+
 1. Open **[AfyaLink](https://harry-gitau.github.io/FHIR-/)** and choose **Sign in to AfyaLink**. If another record is already open, choose **Switch patient**.
 2. In the SMART Health IT sandbox, select **Mr. Harrison Kihiti** in the Patient field. Choose **Login**, then **Approve**. Use the sandbox demonstration login only.
-3. Open **Imaging** and choose **View images** on Harrison’s abdominal CT card. The calibration card retains the report and PDF. The two synthetic test patterns are excluded from the dashboard and new shares.
-4. To test sharing, read the [privacy notes](#sharing-and-privacy) before creating a link. Choose **Sign out** when finished.
+3. Confirm the name on the dashboard and compare **Recent results** with the [reference values](#what-to-expect-for-harrison). Harrison has one reading per measurement. A trend chart requires multiple comparable readings.
+4. Under **Imaging**, open **View report** on the calibration card and choose **View PDF**. Close the report, then open **View images** on the separate abdominal CT study. Advance one slice, zoom and reset the view.
+5. Under **Share**, review the available options. Creating a link uploads encrypted data to a public demo service. Review [sharing and privacy](#sharing-and-privacy) first. Choose **Sign out** when finished.
 
-**One login for all patients.** The Patient dropdown includes Harrison and eight other sandbox records. Choose **Switch patient** to end the current app session and reopen the same list. The picker specifies the available choices. SMART authorization determines which record the app can read.
+**Switch patient** ends the current app session and reopens the picker. The launcher lists up to nine configured records. The sandbox can remove records independently. The app uses the patient ID granted by SMART for each session.
 
-### View the 16-slice CT series
+### About the 16-slice CT series
 
-Select **Mr. Harrison Kihiti** and choose **Imaging → Abdominal CT - 16 slices (TCIA teaching series) → View images**. Use Next image or the arrow keys. The source credit is in View report.
+The CT viewer opens 16 JPEG slices from a teaching collection. Use **Next image** or the arrow keys to move between slices. **View report** on the CT card contains the source credit. The calibration report and PDF belong to a different examination.
 
 Under **Share**, each sandbox patient can create one QR for their own read-only dashboard. For Harrison, leave **Harrison’s record + 16 CT images** selected to include the teaching series alongside his results, reports and PDF. You can also choose the synthetic record alone or the CT series alone. Changing the selection resets consent. The CT-only option uses the educational demo label and excludes Harrison’s identity and measurements.
 
-For the teaching series, AfyaLink verifies all 16 ordered JPEGs and the license file against the approved SHA-256 digest before uploading. The separate imaging demo shares just its demo name, study and credit with the images. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
+For the teaching series, AfyaLink verifies all 16 ordered JPEGs and the license file against the approved SHA-256 digest before uploading. The CT collection is compressed losslessly before encryption using JWE `zip=DEF`. Keep the source attribution with any redistributed copies.
 
 Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From Pancreas-CT, version 2](https://doi.org/10.7937/K9/TCIA.2016.tNB1kqBU), The Cancer Imaging Archive, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Case PANCREAS_0051, instances 81–96, rendered as vertically flipped 512 × 512 JPEGs at window center 50 and width 400. These previews are for education only.
 
@@ -39,6 +42,27 @@ Source: Roth H, Farag A, Turkbey EB, Lu L, Liu J, Summers RM (2016). [Data From 
 | Reports | A demonstration conclusion, original text and a PDF |
 
 These are reference values from the public sandbox. The data can change or disappear. The portal reads the record on sign-in and does not substitute sample results when a search is empty.
+
+## Project contributions
+
+The starter app launched SMART authorization and read the selected Patient resource. I retained that flow and extended the portal with the following features.
+
+| Addition | Where to review the implementation |
+| --- | --- |
+| Recent results and historical charts | [Measurement selection and blood pressure pairing](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L569-L610) and [trend charts](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L391-L426) |
+| Patient-specific searches | [Subject checks, authorized requests and pagination](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L680-L718) |
+| Radiology reports, PDF access and interactive image viewing | [Study and report matching](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L823-L840) and [image retrieval](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L1115-L1175) |
+| Consent-based QR sharing | [Snapshot creation and encryption](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L1496-L1546) and [link creation and recipient access](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L1718-L1777) |
+| Patient interface | Responsive layout, independent loading and error messages, and keyboard controls for imaging |
+
+### Reviewer walkthrough
+
+| Recording time | What to demonstrate |
+| --- | --- |
+| 0:00–1:00 | Explain the patient problem, then open the deployed portal. |
+| 1:00–3:30 | Select Harrison, approve access, inspect results, open the PDF and CT viewer, then show the sharing choices. Keep QR codes and private links off camera. |
+| 3:30–6:30 | Show the [launch configuration](https://github.com/Harry-Gitau/FHIR-/blob/main/launch.html#L51-L66), [callback and Patient read](https://github.com/Harry-Gitau/FHIR-/blob/main/index.html#L1321-L1348) and [blood pressure example](#from-fhir-json-to-a-blood-pressure-reading). |
+| 6:30–7:30 | Recap the patient workflow and explain why matching the patient and measurement time matters. |
 
 ## Explore the portal
 
@@ -79,7 +103,9 @@ The default snapshot covers one selected patient. Recipients can navigate the ov
 | All loaded exams, including those hidden by filters and the approved CT series where applicable | Access to external provider viewers |
 | Available report details, linked results, supported text, PDFs and accessible images | Unsupported files and raw DICOM studies |
 
-Sharing is enabled only for the exact approved sandbox issuers, including the shared picker.  The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
+Sharing is enabled only for the exact approved sandbox issuers, including the shared picker. The browser builds a FHIR R4 collection Bundle containing Patient, Observation and DocumentReference entries. It encrypts the collection as a compact JWE with a fresh AES-256-GCM key. The host receives ciphertext. The QR contains a viewer URL with the manifest URL and decryption key in the `#shlink:/` fragment. The recipient's browser fetches the encrypted file and decrypts it locally. Treat the entire URL as sensitive.
+
+The browser sends the encrypted file to the host over HTTPS. The decryption key stays in the URL fragment, which browsers omit from HTTP requests. The recipient’s browser uses that key to decrypt the file locally. Anyone who obtains the complete link can do the same. Encryption protects the file against disclosure and undetected changes, but it does not verify the recipient’s identity or establish who authored the clinical content.
 
 ---
 
@@ -110,11 +136,29 @@ The browser loads `fhirclient@3.0.1` and, for eligible sharing sessions, `qrcode
 
 ## Sign-in and permissions
 
-<details>
-<summary>Expand the SMART launch flow, requested scopes and session handling</summary>
+The sandbox simulates patient sign-in. OAuth 2.0 authorizes the app to read permitted resources. AfyaLink does not collect passwords. The sandbox client ID `my_web_app` identifies the public browser client. A static app cannot keep a client secret confidential.
+```mermaid
+sequenceDiagram
+    participant A as AfyaLink in the browser
+    participant S as SMART authorization server
+    participant F as FHIR R4 server
+    A->>F: Discover SMART endpoints using the issuer
+    F-->>A: Authorization and token endpoints
+    A->>S: Request patient context and read scopes
+    Note over S: User selects a patient and approves access
+    S-->>A: Redirect to index.html with code and state
+    A->>S: Exchange the temporary authorization code
+    S-->>A: Access token and selected patient ID
+    A->>F: Read Patient with the bearer token
+    F-->>A: Patient JSON
+    A->>F: Search for the selected patient's resources
+    F-->>A: FHIR search Bundles
+```
 
 
-[launch.html](launch.html) loads fhirclient 3.0.1 and calls `FHIR.oauth2.authorize()` for the SMART Health IT R4 patient sandbox. Use trusted launcher URLs only, as a launcher can supply the issuer. The public client ID is `my_web_app`. Never put a client secret in a static site.
+In [launch.html](https://github.com/Harry-Gitau/FHIR-/blob/main/launch.html#L32-L66), `sandboxIss` builds the simulator’s FHIR base URL from the R4 configuration and demo choices. This is the default issuer (`iss`). The encoded picker list is configuration, not a credential. The SMART JavaScript client uses discovery to locate authorization endpoints. `FHIR.oauth2.authorize()` redirects the browser to request access.
+
+The relative `redirectUri` resolves to `https://harry-gitau.github.io/FHIR-/index.html`. A registered deployment must match the permitted callback URL. The library uses `state` to associate the callback with the original request. The temporary code is exchanged for an access token. Only send bearer tokens to the intended FHIR server.
 
 On return to [index.html](index.html), `FHIR.oauth2.ready()` completes the authorization code exchange. The library manages state and tokens in browser session storage and attaches the bearer token to FHIR requests. The app calls `client.patient.read()`, checks the returned ID and captures `client.patient.id` for searches and subject checks. The assigned patient comes from the SMART context, not an editable URL parameter.
 
@@ -133,7 +177,16 @@ The sandbox consent screen may display “Read all data about the selected patie
 
 **Sign out** cancels pending work, releases object URLs, removes displayed data and clears this origin's session storage in the tab. It does not revoke server tokens, sign out of the provider, close independently opened tabs or remove downloaded files. Use an isolated origin when evaluating session storage behavior.
 
-</details>
+### From FHIR JSON to a blood pressure reading
+
+For Harrison’s synthetic record, the following read-only sandbox examples show the [Patient](https://r4.smarthealthit.org/Patient/5224607?_format=json), [blood pressure Observation](https://r4.smarthealthit.org/Observation/5224609?_format=json) and [CT ImagingStudy](https://r4.smarthealthit.org/ImagingStudy/5224615?_format=json). These public links can expire when the sandbox resets. They illustrate the response format. AfyaLink itself uses the authorized SMART client.
+
+1. `results()` calls `searchPatient("Observation", "patient", {code: codes.join(",")})`. The helper builds the query from `client.patient.id`. The `smart` variable holds the authorized client.
+2. `smart.request()` returns a search Bundle. The app reads `entry[].resource`, checks `subject.reference` and examines each Observation’s LOINC coding.
+3. In panel `85354-9`, the app reads `component[].valueQuantity` for systolic `8480-6` and diastolic `8462-4`. Harrison’s values produce **118/76 mmHg**.
+4. If the panel is incomplete, the fallback checks the measurement times and units before combining separate readings. This reduces the risk of pairing results from different visits.
+
+For a recording, show the Observation **Response** or **Preview** in the browser’s Network panel. Keep authorization headers, tokens, callback URLs and session storage out of view.
 
 ## How results and examinations are assembled
 
@@ -192,7 +245,7 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 1. Keep the HTML files and `.nojekyll` at the repository root on `main`.
 2. In **Settings → Pages → Build and deployment**, select **Deploy from a branch**, **main** and **/(root)**. Save and wait for deployment.
 3. Open the [health check](https://harry-gitau.github.io/FHIR-/health.html), then repeat the [Harrison walkthrough](#try-the-demo-as-harrison) from the site root. For a fork, substitute your own Pages address.
-4. To change the nine demo choices, edit `demoPatients` in `launch.html` and update `ctPickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that all nine patients appear and keep the demo tip in sync. Preserve the CT-specific issuer and file checks in `canShare()` and `ctDocument()`.
+4. To change the nine demo choices, edit `demoPatients` in `launch.html` and update `ctPickerIssuer` in `index.html` to the exact generated sandbox URL. Verify that the expected patients appear and keep the demo tip in sync. Preserve the CT-specific issuer and file checks in `canShare()` and `ctDocument()`.
 
 ## Troubleshooting
 
@@ -206,6 +259,8 @@ Open [http://localhost:8000/](http://localhost:8000/) in a modern browser. Use a
 | A shared link fails to open | Check that the URL includes its entire fragment. If the host no longer serves the file, ask the sender for a new link. |
 
 ## Verification and limits
+
+The public sandbox can reset without notice. Before recording, repeat the sign-in walkthrough and check Harrison’s name, four measurements, calibration PDF and CT image counter. The [health check](https://harry-gitau.github.io/FHIR-/health.html) confirms only that GitHub Pages responds.
 
 The published Harrison walkthrough was checked in Chromium for sign-in, four result cards, the CT viewer, a report PDF and the sharing panel. A separate synthetic test exercised QR creation, scanning, decryption and viewing a report and image with the live demo host. Layout checks covered widths of 320, 375, 768 and 1280 pixels.
 
